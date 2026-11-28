@@ -5,7 +5,21 @@ const Order = require('../models/Order');
 const { verifyToken, authorizeRoles } = require('../middleware/auth');
 const { sendOrderStatusEmail } = require('../services/email');
 
-// POST /api/orders - Public & authenticated customer coffee checkout
+const ALLOWED_PACK_SIZES = [
+  '50g',
+  '100g',
+  '200g',
+  '250g',
+  '300g',
+  '500g',
+  '1kg',
+  '2kg',
+  '3kg',
+  '4kg',
+  '5kg'
+];
+
+// POST /api/orders - Public & authenticated customer local coffee checkout
 router.post('/', async (req, res) => {
   try {
     const { items, customer, deliveryMethod, preferredDeliveryDate } = req.body;
@@ -24,19 +38,35 @@ router.post('/', async (req, res) => {
       deliveryMethod || customer.deliveryMethod || 'Doorstep Delivery';
 
     const normalizedItems = items.map((item) => {
-      const resolvedCoffeeForm =
-        item.coffeeForm ||
-        (item.grind === 'Unroasted Green Beans' ? 'Green Beans' : 'Roasted Beans');
+      const rawForm = (item.coffeeForm || item.roastOption || '').trim();
+      const isGreen =
+        rawForm === 'Green Beans' ||
+        item.roastLevel === 'Green Beans' ||
+        item.grind === 'Unroasted Green Beans';
 
-      const resolvedRoast = item.roastLevel || item.grind || null;
+      const resolvedCoffeeForm = isGreen ? 'Green Beans' : 'Roasted Beans';
+
+      let resolvedRoast = null;
+      if (!isGreen) {
+        const rawRoast = (item.roastLevel || rawForm || '').toLowerCase();
+        resolvedRoast = rawRoast.includes('dark') ? 'Dark Roast' : 'Medium Roast';
+      }
+
+      const resolvedPackSize = ALLOWED_PACK_SIZES.includes(item.packSize || item.size)
+        ? item.packSize || item.size
+        : '500g';
 
       return {
-        region: item.region || item.name || 'Kenyan Highland Lot',
+        grade: (item.grade || 'AA').trim().toUpperCase(),
+        region: (item.region || 'Nyeri').trim(),
         coffeeForm: resolvedCoffeeForm,
-        roastLevel: resolvedCoffeeForm === 'Roasted Beans' ? resolvedRoast : null,
-        packSize: item.packSize || item.size || '500g',
-        quantity: Number(item.quantity) || 1,
-        unitPrice: Number(item.unitPrice ?? item.price) || 0
+        roastLevel: resolvedRoast,
+        grind: isGreen
+          ? 'Unroasted Green Beans'
+          : (item.grindPreference || item.grind || 'Whole Bean').trim(),
+        packSize: resolvedPackSize,
+        quantity: Math.max(1, Number(item.quantity) || 1),
+        unitPrice: Math.max(0, Number(item.unitPrice ?? item.price) || 0)
       };
     });
 
@@ -51,7 +81,9 @@ router.post('/', async (req, res) => {
     const lng = typeof customer.longitude === 'number' ? customer.longitude : null;
     const mapsUrl =
       customer.mapsUrl ||
-      (lat !== null && lng !== null ? `https://www.google.com/maps?q=${lat},${lng}` : '');
+      (lat !== null && lng !== null
+        ? `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lng}#map=16/${lat}/${lng}`
+        : '');
 
     const normalizedCustomer = {
       fullName: customer.fullName.trim(),
@@ -66,6 +98,7 @@ router.post('/', async (req, res) => {
     };
 
     const newOrder = new Order({
+      saleType: 'Local Sale',
       items: normalizedItems,
       customer: normalizedCustomer,
       deliveryMethod: resolvedDeliveryMethod,

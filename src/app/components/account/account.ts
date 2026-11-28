@@ -5,7 +5,7 @@ import { HttpClient } from '@angular/common/http';
 import { Router, RouterLink } from '@angular/router';
 import { HomeBrandBar } from '../home-brand-bar/home-brand-bar';
 import { AuthService } from '../../services/auth.service';
-import { CartService } from '../../services/cart-service';
+import { CartService, type PackSize } from '../../services/cart-service';
 import { PreventDoubleClickDirective } from '../../directives/prevent-double-click';
 
 export interface CustomerOrderRecord {
@@ -31,10 +31,12 @@ export interface CustomerOrderRecord {
     mapsUrl?: string;
   };
   items: Array<{
+    grade?: string;
     region: string;
     coffeeForm: string;
     roastLevel?: string | null;
-    packSize: string;
+    grind?: string;
+    packSize: PackSize;
     quantity: number;
     unitPrice: number;
   }>;
@@ -125,24 +127,25 @@ export class Account implements OnInit {
   }
 
   reorderItems(order: CustomerOrderRecord): void {
-    const cartAny = this.cart as any;
     for (const item of order.items) {
+      const isGreen = item.coffeeForm === 'Green Beans';
       const payload = {
-        id: `${item.region}-${item.packSize}-${item.roastLevel || item.coffeeForm}`,
-        productId: item.region,
-        name: item.region,
-        grade: 'AA',
-        size: item.packSize,
-        grind: item.roastLevel || item.coffeeForm,
-        price: item.unitPrice,
+        region: item.region,
+        coffeeForm: isGreen ? 'Green Beans' as const : 'Roasted Beans' as const,
+        roastLevel: isGreen
+          ? null
+          : item.roastLevel === 'Dark Roast'
+            ? 'Dark Roast' as const
+            : 'Medium Roast' as const,
+        packSize: item.packSize,
+        quantity: item.quantity,
+        unitPrice: item.unitPrice,
         image: '/Images/grade-aa.jpg',
-        quantity: item.quantity
+        productName: `${item.region} Grade ${item.grade || 'AA'}`,
+        grade: item.grade || 'AA',
+        grindPreference: isGreen ? 'Unroasted Green Beans' : item.grind || 'Whole Bean'
       };
-      if (typeof cartAny.addItem === 'function') {
-        cartAny.addItem(payload);
-      } else if (typeof cartAny.addToCart === 'function') {
-        cartAny.addToCart(payload);
-      }
+      this.cart.addItem(payload);
     }
     this.router.navigate(['/purchase-coffee']);
   }

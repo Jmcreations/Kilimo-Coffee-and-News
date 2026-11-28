@@ -1,45 +1,36 @@
 const mongoose = require('mongoose');
 
-const COFFEE_REGIONS = [
-  'Kirinyaga',
-  'Nyeri',
-  'Muranga',
-  'Kiambu',
-  'Kericho',
-  'Nandi',
-  'Machakos'
-];
-
 const orderItemSchema = new mongoose.Schema(
   {
+    grade: {
+      type: String,
+      required: true,
+      trim: true
+    },
     region: {
       type: String,
-      enum: COFFEE_REGIONS,
-      required: true
+      required: true,
+      trim: true
     },
     coffeeForm: {
       type: String,
-      enum: ['Roasted Beans', 'Ground Coffee', 'Green Beans'],
+      enum: ['Green Beans', 'Roasted Beans'],
       required: true
     },
     roastLevel: {
       type: String,
       enum: ['Medium Roast', 'Dark Roast', null],
-      default: null,
-      validate: {
-        validator: function (value) {
-          if (this.coffeeForm === 'Roasted Beans') {
-            return value === 'Medium Roast' || value === 'Dark Roast';
-          }
-          return true;
-        },
-        message: 'Roasted Beans must specify either Medium Roast or Dark Roast.'
-      }
+      default: null
+    },
+    grind: {
+      type: String,
+      default: 'Whole Bean',
+      trim: true
     },
     packSize: {
       type: String,
-      enum: ['250g', '500g', '1kg'],
-      default: '500g'
+      enum: ['50g', '100g', '200g', '250g', '300g', '500g', '1kg', '2kg', '3kg', '4kg', '5kg'],
+      required: true
     },
     quantity: {
       type: Number,
@@ -61,72 +52,77 @@ const orderSchema = new mongoose.Schema(
       type: String,
       unique: true
     },
+    saleType: {
+      type: String,
+      default: 'Local Sale'
+    },
     items: {
       type: [orderItemSchema],
-      validate: [(arr) => arr.length > 0, 'Order must contain at least one coffee item.']
+      required: true,
+      validate: [(arr) => arr.length > 0, 'Order must contain at least one item.']
     },
     customer: {
       fullName: { type: String, required: true, trim: true },
       phone: { type: String, required: true, trim: true },
-      email: { type: String, trim: true, default: '' },
-      latitude: { type: Number, default: null },
-      longitude: { type: Number, default: null },
-      mapsUrl: { type: String, default: '' },
+      email: { type: String, default: '', trim: true, lowercase: true },
       county: { type: String, required: true, trim: true },
       deliveryLocation: { type: String, required: true, trim: true },
-      deliveryNotes: { type: String, trim: true, default: '' }
+      notes: { type: String, default: '', trim: true },
+      latitude: { type: Number, default: null },
+      longitude: { type: Number, default: null },
+      mapsUrl: { type: String, default: '' }
     },
     deliveryMethod: {
       type: String,
       enum: ['Doorstep Delivery', 'Pickup Station'],
       default: 'Doorstep Delivery'
     },
-
-    deliveredAt: { type: Date, default: null },
-    reviewEmailSent: { type: Boolean, default: false },
-
     preferredDeliveryDate: {
       type: String,
-      trim: true,
       default: ''
-    },
-    currency: {
-      type: String,
-      default: 'KES'
     },
     subtotal: {
       type: Number,
-      required: true
+      required: true,
+      min: 0
     },
     deliveryFee: {
       type: Number,
-      default: 0
+      required: true,
+      min: 0
     },
     totalAmount: {
       type: Number,
-      required: true
+      required: true,
+      min: 0
     },
     status: {
       type: String,
-      enum: ['Pending', 'Confirmed', 'Out for Delivery', 'Delivered', 'Cancelled'],
-      default: 'Pending'
+      enum: ['Confirmed', 'Prepared', 'On the Way', 'Delivered', 'Cancelled'],
+      default: 'Confirmed'
     },
     assignedRider: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',
       default: null
+    },
+    deliveredAt: {
+      type: Date,
+      default: null
+    },
+    reviewEmailSent: {
+      type: Boolean,
+      default: false
     }
   },
   { timestamps: true }
 );
 
-orderSchema.pre('validate', function () {
+orderSchema.pre('save', function (next) {
   if (!this.orderNumber) {
-    const randomCode = Math.floor(1000 + Math.random() * 9000);
-    this.orderNumber = `KCN-${new Date().getFullYear()}-${randomCode}`;
+    this.orderNumber = `KLM-${this._id.toString().slice(-6).toUpperCase()}`;
   }
+  next();
 });
-
-orderSchema.set('toJSON', { virtuals: true });
 
 module.exports = mongoose.model('Order', orderSchema);

@@ -26,6 +26,7 @@
     "@angular/ssr": "^21.2.11",
     "@azure/msal-browser": "^5.30.0",
     "express": "^5.1.0",
+    "leaflet": "^1.9.4",
     "rxjs": "~7.8.0",
     "tslib": "^2.3.0"
   },
@@ -35,6 +36,7 @@
     "@angular/compiler-cli": "^21.2.26",
     "@tailwindcss/postcss": "^4.3.2",
     "@types/express": "^5.0.1",
+    "@types/leaflet": "^1.9.23",
     "@types/node": "^20.17.19",
     "autoprefixer": "^10.5.0",
     "jsdom": "^28.0.0",

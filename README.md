@@ -17,6 +17,7 @@ Set the backend environment variables before starting it:
 - `MONGO_URI`: MongoDB connection string
 - `PORT`: HTTP port supplied by the hosting platform
 - `CORS_ORIGIN`: optional comma-separated list of frontend origins
+- `GEOAPIFY_API_KEY`: private Geoapify key used by the backend for Kenya address autocomplete and reverse geocoding. Do not put this key in frontend environment files; the browser calls the backend proxy.
 
 Build and serve the Angular SSR application with:
 

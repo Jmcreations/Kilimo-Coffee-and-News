@@ -3,18 +3,22 @@ import { isPlatformBrowser } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { AuthService } from './auth.service';
 
-export type CoffeeRegion =
-  | 'Kirinyaga'
-  | 'Nyeri'
-  | 'Muranga'
-  | 'Kiambu'
-  | 'Kericho'
-  | 'Nandi'
-  | 'Machakos';
+export type CoffeeRegion = string;
 
 export type CoffeeForm = 'Roasted Beans' | 'Ground Coffee' | 'Green Beans';
 export type RoastLevel = 'Medium Roast' | 'Dark Roast' | null;
-export type PackSize = '250g' | '500g' | '1kg';
+export type PackSize =
+  | '50g'
+  | '100g'
+  | '200g'
+  | '250g'
+  | '300g'
+  | '500g'
+  | '1kg'
+  | '2kg'
+  | '3kg'
+  | '4kg'
+  | '5kg';
 
 export interface CartItem {
   key: string;
@@ -26,6 +30,7 @@ export interface CartItem {
   unitPrice: number;
   image: string;
   productName?: string;
+  grade?: string;
   grindPreference?: string;
 }
 

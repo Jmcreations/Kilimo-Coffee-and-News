@@ -1,32 +1,70 @@
-import { Component, OnInit, inject, signal, computed, PLATFORM_ID } from '@angular/core';
+import {
+  Component,
+  OnInit,
+  OnDestroy,
+  inject,
+  signal,
+  computed,
+  PLATFORM_ID
+} from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
+import { Router } from '@angular/router';
 import { HomeBrandBar } from '../home-brand-bar/home-brand-bar';
-import { CartItem, CartService, CoffeeForm, CoffeeRegion, RoastLevel } from '../../services/cart-service';
+import { CartItem, CartService } from '../../services/cart-service';
 import { AuthService } from '../../services/auth.service';
-import { ConfigService } from '../../services/config';
 import { PreventDoubleClickDirective } from '../../directives/prevent-double-click';
 import { environment } from '../../../environments/environment';
 
-declare const google: any;
-
 const CHECKOUT_DRAFT_KEY = 'kilimo_checkout_draft';
 
-export interface CoffeeProduct {
-  id: string;
+export type CoffeeGradeCode = 'AA' | 'AB' | 'PB' | 'C' | 'E' | 'TT';
+export type CoffeePrepOption = 'Green Beans' | 'Medium Roast' | 'Dark Roast';
+export type PackSizeOption =
+  | '50g'
+  | '100g'
+  | '200g'
+  | '250g'
+  | '300g'
+  | '500g'
+  | '1kg'
+  | '2kg'
+  | '3kg'
+  | '4kg'
+  | '5kg';
+
+export interface GradeCatalogItem {
+  code: CoffeeGradeCode;
   name: string;
-  region: string;
-  grade: 'AA' | 'AB' | 'PB';
-  roastLevel: 'Light-Medium' | 'Medium' | 'Medium-Dark' | 'Green (Unroasted)';
-  altitude: string;
-  tastingNotes: string;
+  screenSize: string;
+  cupProfile: string;
+  baseRoastedKgPrice: number;
   image: string;
-  prices: {
-    '250g': number;
-    '500g': number;
-    '1kg': number;
-  };
+}
+
+export interface RegionCatalogItem {
+  name: string;
+  altitude: string;
+  notes: string;
+  image: string;
+}
+
+export interface PackSizeDefinition {
+  label: PackSizeOption;
+  kgEquivalent: number;
+  multiplier: number;
+}
+
+export interface GeoapifySuggestion {
+  formatted: string;
+  address_line1?: string;
+  address_line2?: string;
+  county?: string;
+  state?: string;
+  city?: string;
+  lat: number;
+  lon: number;
 }
 
 @Component({
@@ -35,11 +73,11 @@ export interface CoffeeProduct {
   imports: [CommonModule, FormsModule, HomeBrandBar, PreventDoubleClickDirective],
   templateUrl: './purchase-coffee.html'
 })
-export class PurchaseCoffee implements OnInit {
+export class PurchaseCoffee implements OnInit, OnDestroy {
   cart = inject(CartService);
   auth = inject(AuthService);
-  private configService = inject(ConfigService);
   private http = inject(HttpClient);
+  private router = inject(Router);
   private platformId = inject(PLATFORM_ID);
 
   private getApiBase(): string {
@@ -47,10 +85,170 @@ export class PurchaseCoffee implements OnInit {
     return /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
   }
 
-  selectedGrade = signal<string>('ALL');
-  selectedSizes = signal<Record<string, '250g' | '500g' | '1kg'>>({});
-  selectedGrinds = signal<Record<string, string>>({});
-  addedFeedbackId = signal<string | null>(null);
+  // All Kenya Coffee Directorate / NCE Grades
+  grades: GradeCatalogItem[] = [
+    {
+      code: 'AA',
+      name: 'Grade AA',
+      screenSize: 'Screen 18+ (7.2mm)',
+      cupProfile: 'Flagship bold beans with bright berry acidity, full body, and rich aroma',
+      baseRoastedKgPrice: 4000,
+      image: '/Images/grade-aa.jpg'
+    },
+    {
+      code: 'AB',
+      name: 'Grade AB',
+      screenSize: 'Screen 15–16 (6.2–6.8mm)',
+      cupProfile: 'Classic Kenyan balance combining A and B screen lots with crisp sweetness',
+      baseRoastedKgPrice: 3700,
+      image: '/Images/grade-ab.jpg'
+    },
+    {
+      code: 'PB',
+      name: 'Grade PB (Peaberry)',
+      screenSize: 'Single Round Bean',
+      cupProfile: 'Rare single-seed cherry lot prized for concentrated fruit & caramel sweetness',
+      baseRoastedKgPrice: 4400,
+      image: '/Images/grade-pb.jpg'
+    },
+    {
+      code: 'E',
+      name: 'Grade E (Elephant)',
+      screenSize: 'Screen 20+ Extra Large',
+      cupProfile: 'Extra-large twin-seed beans delivering deep cocoa, spice, and velvety body',
+      baseRoastedKgPrice: 3900,
+      image: '/Images/export.jpg'
+    },
+    {
+      code: 'C',
+      name: 'Grade C',
+      screenSize: 'Screen 12–14',
+      cupProfile: 'Smaller dense beans offering a smooth, approachable, and clean daily cup',
+      baseRoastedKgPrice: 3200,
+      image: '/Images/kirinyaga.jpg'
+    },
+    {
+      code: 'TT',
+      name: 'Grade TT',
+      screenSize: 'Light-Density AA/AB Separation',
+      cupProfile: 'Air-separated lighter beans from AA/AB lots with lively floral and citrus notes',
+      baseRoastedKgPrice: 3400,
+      image: '/Images/muranga.jpg'
+    }
+  ];
+
+  // All Listed Coffee-Growing Regions
+  regions: RegionCatalogItem[] = [
+    {
+      name: 'Nyeri',
+      altitude: '1,850 – 1,950 MASL',
+      notes: 'Volcanic red loam soils; blackcurrant, vibrant citrus, and wine-like complexity',
+      image: '/Images/grade-aa.jpg'
+    },
+    {
+      name: 'Kirinyaga',
+      altitude: '1,750 – 1,900 MASL',
+      notes: 'Southern Mount Kenya slopes; floral jasmine, blood orange, and cane sugar',
+      image: '/Images/kirinyaga.jpg'
+    },
+    {
+      name: 'Murang\'a',
+      altitude: '1,800 – 1,920 MASL',
+      notes: 'Aberdare foothills; sweet stone fruit, caramel body, and lingering finish',
+      image: '/Images/muranga.jpg'
+    },
+    {
+      name: 'Kiambu',
+      altitude: '1,700 – 1,850 MASL',
+      notes: 'Highland estates; roasted hazelnut, dark chocolate, and heavy crema',
+      image: '/Images/grade-pb.jpg'
+    },
+    {
+      name: 'Embu',
+      altitude: '1,650 – 1,850 MASL',
+      notes: 'Eastern Mount Kenya slopes; red plum, honeyed sweetness, and clean finish',
+      image: '/Images/grade-ab.jpg'
+    },
+    {
+      name: 'Meru',
+      altitude: '1,650 – 1,880 MASL',
+      notes: 'Rich volcanic soils; balanced cocoa, mild berry brightness, and silky body',
+      image: '/Images/export.jpg'
+    }
+  ];
+
+  // Preparation / Roast Options (For Local Sales)
+  prepOptions: Array<{
+    value: CoffeePrepOption;
+    title: string;
+    subtitle: string;
+    badge: string;
+  }> = [
+    {
+      value: 'Green Beans',
+      title: 'Green Beans (Unroasted)',
+      subtitle: 'Raw, export-standard dried green coffee beans ready for your own roaster',
+      badge: 'Unroasted'
+    },
+    {
+      value: 'Medium Roast',
+      title: 'Medium Roast',
+      subtitle: 'Balanced caramelization highlighting bright Kenyan acidity and origin character',
+      badge: 'Fresh Roast'
+    },
+    {
+      value: 'Dark Roast',
+      title: 'Dark Roast',
+      subtitle: 'Bold, low-acid roast with deep dark chocolate, smoky molasses, and full body',
+      badge: 'Bold Roast'
+    }
+  ];
+
+  // Local Pack Sizes from 50g to 5kg
+  packSizes: PackSizeDefinition[] = [
+    { label: '50g', kgEquivalent: 0.05, multiplier: 0.06 },
+    { label: '100g', kgEquivalent: 0.1, multiplier: 0.115 },
+    { label: '200g', kgEquivalent: 0.2, multiplier: 0.22 },
+    { label: '250g', kgEquivalent: 0.25, multiplier: 0.27 },
+    { label: '300g', kgEquivalent: 0.3, multiplier: 0.32 },
+    { label: '500g', kgEquivalent: 0.5, multiplier: 0.52 },
+    { label: '1kg', kgEquivalent: 1, multiplier: 1.0 },
+    { label: '2kg', kgEquivalent: 2, multiplier: 1.94 },
+    { label: '3kg', kgEquivalent: 3, multiplier: 2.85 },
+    { label: '4kg', kgEquivalent: 4, multiplier: 3.72 },
+    { label: '5kg', kgEquivalent: 5, multiplier: 4.5 }
+  ];
+
+  // Active Custom Coffee Selections
+  selectedGrade = signal<CoffeeGradeCode>('AA');
+  selectedRegion = signal<string>('Nyeri');
+  selectedPrep = signal<CoffeePrepOption>('Medium Roast');
+  selectedGrind = signal<string>('Whole Bean');
+  selectedPackSize = signal<PackSizeOption>('500g');
+  selectedQuantity = signal<number>(1);
+  addedToCartFeedback = signal<boolean>(false);
+
+  currentGradeInfo = computed(
+    () => this.grades.find((g) => g.code === this.selectedGrade()) || this.grades[0]
+  );
+
+  currentRegionInfo = computed(
+    () => this.regions.find((r) => r.name === this.selectedRegion()) || this.regions[0]
+  );
+
+  currentPackInfo = computed(
+    () => this.packSizes.find((p) => p.label === this.selectedPackSize()) || this.packSizes[5]
+  );
+
+  configuredUnitPrice = computed(() => {
+    const baseKg = this.currentGradeInfo().baseRoastedKgPrice;
+    // Green unroasted beans carry a 20% discount compared to roasted beans
+    const prepAdjustedKg = this.selectedPrep() === 'Green Beans' ? baseKg * 0.8 : baseKg;
+    const rawTotal = prepAdjustedKg * this.currentPackInfo().multiplier;
+    return Math.max(100, Math.round(rawTotal / 10) * 10);
+  });
+
+  configuredLineTotal = computed(() => this.configuredUnitPrice() * this.selectedQuantity());
 
   // Cart & Checkout Drawer State
   drawerOpen = signal<boolean>(false);
@@ -58,8 +256,19 @@ export class PurchaseCoffee implements OnInit {
   submittingOrder = signal<boolean>(false);
   orderSuccessNumber = signal<string | null>(null);
   orderError = signal<string>('');
-  mapsReady = signal<boolean>(false);
   draftSavedAt = signal<string>('');
+
+  // Leaflet & Geoapify State
+  mapsReady = signal<boolean>(false);
+  addressSuggestions = signal<GeoapifySuggestion[]>([]);
+  searchingAddress = signal<boolean>(false);
+  locatingGps = signal<boolean>(false);
+  addressSearchError = signal<string>('');
+  private leafletModule: any = null;
+  private leafletMap: any = null;
+  private leafletMarker: any = null;
+  private searchDebounceTimer: any = null;
+  private activeSearchController: AbortController | null = null;
 
   counties = [
     'Nairobi',
@@ -84,85 +293,10 @@ export class PurchaseCoffee implements OnInit {
     county: 'Nairobi',
     deliveryLocation: '',
     notes: '',
-    latitude: -1.286389,
-    longitude: 36.817223,
+    latitude: -1.286389 as number | null,
+    longitude: 36.817223 as number | null,
     mapsUrl: ''
   };
-
-  products: CoffeeProduct[] = [
-    {
-      id: 'nyeri-aa-reserve',
-      name: 'Nyeri Othaya Single-Estate AA',
-      region: 'Nyeri County',
-      grade: 'AA',
-      roastLevel: 'Medium',
-      altitude: '1,850 – 1,950 MASL',
-      tastingNotes: 'Blackcurrant, bright citrus acidity, dark cocoa finish',
-      image: '/Images/grade-aa.jpg',
-      prices: { '250g': 1150, '500g': 2150, '1kg': 4100 }
-    },
-    {
-      id: 'kirinyaga-ab-lot',
-      name: 'Kirinyaga Baragwi Cooperative AB',
-      region: 'Kirinyaga County',
-      grade: 'AB',
-      roastLevel: 'Light-Medium',
-      altitude: '1,750 – 1,900 MASL',
-      tastingNotes: 'Floral jasmine aroma, blood orange, cane sugar sweetness',
-      image: '/Images/kirinyaga.jpg',
-      prices: { '250g': 1050, '500g': 1950, '1kg': 3750 }
-    },
-    {
-      id: 'muranga-pb-micro',
-      name: 'Murang\'a Kangema Peaberry (PB)',
-      region: 'Murang\'a County',
-      grade: 'PB',
-      roastLevel: 'Medium',
-      altitude: '1,800 – 1,920 MASL',
-      tastingNotes: 'Concentrated berry sweetness, caramel body, crisp finish',
-      image: '/Images/grade-pb.jpg',
-      prices: { '250g': 1250, '500g': 2350, '1kg': 4450 }
-    },
-    {
-      id: 'kiambu-espresso-aa',
-      name: 'Kiambu Highland Dark Roast AA',
-      region: 'Kiambu County',
-      grade: 'AA',
-      roastLevel: 'Medium-Dark',
-      altitude: '1,700 – 1,850 MASL',
-      tastingNotes: 'Roasted hazelnut, molasses, velvety espresso crema',
-      image: '/Images/muranga.jpg',
-      prices: { '250g': 1100, '500g': 2050, '1kg': 3900 }
-    },
-    {
-      id: 'kenya-ab-classic',
-      name: 'Mount Kenya Classic Filter AB',
-      region: 'Embu & Meru',
-      grade: 'AB',
-      roastLevel: 'Medium',
-      altitude: '1,650 – 1,820 MASL',
-      tastingNotes: 'Red plum, milk chocolate, balanced everyday cup',
-      image: '/Images/grade-ab.jpg',
-      prices: { '250g': 980, '500g': 1850, '1kg': 3500 }
-    },
-    {
-      id: 'green-export-aa',
-      name: 'Unroasted Green Micro-Lot AA',
-      region: 'Nyeri & Kirinyaga',
-      grade: 'AA',
-      roastLevel: 'Green (Unroasted)',
-      altitude: '1,850+ MASL',
-      tastingNotes: 'Washed SL28 & SL34 screen 18+ beans for home or commercial roasting',
-      image: '/Images/export.jpg',
-      prices: { '250g': 850, '500g': 1600, '1kg': 3000 }
-    }
-  ];
-
-  filteredProducts = computed(() => {
-    const grade = this.selectedGrade();
-    if (grade === 'ALL') return this.products;
-    return this.products.filter((p) => p.grade === grade);
-  });
 
   subtotal = computed(() =>
     this.cart.items().reduce((sum, item) => sum + item.unitPrice * item.quantity, 0)
@@ -176,16 +310,6 @@ export class PurchaseCoffee implements OnInit {
   grandTotal = computed(() => this.subtotal() + this.deliveryFee());
 
   ngOnInit(): void {
-    const defaultsSizes: Record<string, '250g' | '500g' | '1kg'> = {};
-    const defaultsGrinds: Record<string, string> = {};
-    for (const p of this.products) {
-      defaultsSizes[p.id] = '500g';
-      defaultsGrinds[p.id] = p.roastLevel === 'Green (Unroasted)' ? 'Unroasted Green Beans' : 'Whole Bean';
-    }
-    this.selectedSizes.set(defaultsSizes);
-    this.selectedGrinds.set(defaultsGrinds);
-
-    // Restore any unfinished checkout progress saved before navigating away
     this.restoreCheckoutDraft();
 
     const user = this.auth.currentUser();
@@ -194,6 +318,86 @@ export class PurchaseCoffee implements OnInit {
       if (!this.deliveryForm.email) this.deliveryForm.email = user.email || '';
       if (!this.deliveryForm.phone && user.phone) this.deliveryForm.phone = user.phone;
     }
+  }
+
+  ngOnDestroy(): void {
+    if (this.searchDebounceTimer) {
+      clearTimeout(this.searchDebounceTimer);
+    }
+    this.activeSearchController?.abort();
+    this.destroyLeafletMap();
+  }
+
+  private destroyLeafletMap(): void {
+    if (this.leafletMap) {
+      this.leafletMap.remove();
+      this.leafletMap = null;
+      this.leafletMarker = null;
+    }
+  }
+
+  // Navigate to Home page #inquiry section for International Export (Green Beans Only)
+  goToExportInquiry(): void {
+    this.router.navigate(['/'], { fragment: 'inquiry' }).then(() => {
+      if (isPlatformBrowser(this.platformId)) {
+        setTimeout(() => {
+          const el = document.getElementById('inquiry');
+          if (el) {
+            el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }
+        }, 150);
+      }
+    });
+  }
+
+  selectPreparation(prep: CoffeePrepOption): void {
+    this.selectedPrep.set(prep);
+    if (prep === 'Green Beans') {
+      this.selectedGrind.set('Unroasted Green Beans');
+    } else if (this.selectedGrind() === 'Unroasted Green Beans') {
+      this.selectedGrind.set('Whole Bean');
+    }
+  }
+
+  adjustConfiguredQuantity(delta: number): void {
+    this.selectedQuantity.update((q) => Math.max(1, q + delta));
+  }
+
+  getPackPricePreview(pack: PackSizeDefinition): number {
+    const baseKg = this.currentGradeInfo().baseRoastedKgPrice;
+    const prepAdjustedKg = this.selectedPrep() === 'Green Beans' ? baseKg * 0.8 : baseKg;
+    return Math.max(100, Math.round((prepAdjustedKg * pack.multiplier) / 10) * 10);
+  }
+
+  addConfiguredLotToCart(): void {
+    const grade = this.selectedGrade();
+    const region = this.selectedRegion();
+    const prep = this.selectedPrep();
+    const isGreen = prep === 'Green Beans';
+    const grind = isGreen ? 'Unroasted Green Beans' : this.selectedGrind();
+    const packSize = this.selectedPackSize();
+    const unitPrice = this.configuredUnitPrice();
+    const quantity = this.selectedQuantity();
+
+    const payload: Omit<CartItem, 'key'> = {
+      grade,
+      region,
+      coffeeForm: isGreen ? 'Green Beans' : 'Roasted Beans',
+      roastLevel: prep === 'Green Beans' ? null : prep,
+      packSize,
+      unitPrice,
+      image: this.currentGradeInfo().image,
+      productName: `${region} Grade ${grade}`,
+      grindPreference: grind,
+      quantity
+    };
+
+    this.cart.addItem(payload);
+
+    this.saveCheckoutDraft();
+    this.selectedQuantity.set(1);
+    this.addedToCartFeedback.set(true);
+    setTimeout(() => this.addedToCartFeedback.set(false), 1600);
   }
 
   saveCheckoutDraft(): void {
@@ -218,6 +422,17 @@ export class PurchaseCoffee implements OnInit {
       const parsed = JSON.parse(raw);
       if (parsed.deliveryForm) {
         this.deliveryForm = { ...this.deliveryForm, ...parsed.deliveryForm };
+        if (
+          this.deliveryForm.latitude !== null &&
+          this.deliveryForm.longitude !== null
+        ) {
+          this.deliveryForm.mapsUrl = this.getOpenStreetMapUrl(
+            this.deliveryForm.latitude,
+            this.deliveryForm.longitude
+          );
+        } else {
+          this.deliveryForm.mapsUrl = '';
+        }
       }
       if (parsed.step && ['cart', 'delivery', 'confirm'].includes(parsed.step)) {
         this.checkoutStep.set(parsed.step);
@@ -232,112 +447,18 @@ export class PurchaseCoffee implements OnInit {
     this.draftSavedAt.set('');
   }
 
-  getSize(productId: string): '250g' | '500g' | '1kg' {
-    return this.selectedSizes()[productId] || '500g';
-  }
-
-  setSize(productId: string, size: '250g' | '500g' | '1kg'): void {
-    this.selectedSizes.update((prev) => ({ ...prev, [productId]: size }));
-  }
-
-  getGrind(productId: string): string {
-    return this.selectedGrinds()[productId] || 'Whole Bean';
-  }
-
-  setGrind(productId: string, grind: string): void {
-    this.selectedGrinds.update((prev) => ({ ...prev, [productId]: grind }));
-  }
-
-  getUnitPrice(product: CoffeeProduct): number {
-    return product.prices[this.getSize(product.id)];
-  }
-
-  private getCoffeeRegion(product: CoffeeProduct): CoffeeRegion {
-    const region = product.region.toLowerCase();
-    if (region.includes('kirinyaga')) return 'Kirinyaga';
-    if (region.includes('nyeri')) return 'Nyeri';
-    if (region.includes('murang')) return 'Muranga';
-    if (region.includes('kiambu')) return 'Kiambu';
-    if (region.includes('kericho')) return 'Kericho';
-    if (region.includes('nandi')) return 'Nandi';
-    return 'Machakos';
-  }
-
-  getCartItemName(item: CartItem): string {
-    return item.productName || `${item.region} Coffee`;
-  }
-
-  getCartItemPreparation(item: CartItem): string {
-    if (item.coffeeForm === 'Green Beans') return 'Unroasted Green Beans';
-    return item.grindPreference || item.coffeeForm;
-  }
-
-  addToCart(product: CoffeeProduct): void {
-    const size = this.getSize(product.id);
-    const grind = this.getGrind(product.id);
-    const unitPrice = product.prices[size];
-    const cartAny = this.cart as any;
-    const isGreenBeans = product.roastLevel === 'Green (Unroasted)';
-    const coffeeForm: CoffeeForm = isGreenBeans
-      ? 'Green Beans'
-      : grind === 'Whole Bean'
-        ? 'Roasted Beans'
-        : 'Ground Coffee';
-    const roastLevel: RoastLevel = isGreenBeans
-      ? null
-      : product.roastLevel === 'Medium-Dark'
-        ? 'Dark Roast'
-        : 'Medium Roast';
-
-    const payload = {
-      region: this.getCoffeeRegion(product),
-      coffeeForm,
-      roastLevel,
-      packSize: size,
-      unitPrice,
-      image: product.image,
-      productName: product.name,
-      grindPreference: isGreenBeans ? 'Unroasted Green Beans' : grind,
-      quantity: 1
-    };
-
-    if (typeof cartAny.addItem === 'function') {
-      cartAny.addItem(payload);
-    } else if (typeof cartAny.addToCart === 'function') {
-      cartAny.addToCart(payload);
-    }
-
-    this.saveCheckoutDraft();
-    this.addedFeedbackId.set(product.id);
-    setTimeout(() => {
-      if (this.addedFeedbackId() === product.id) {
-        this.addedFeedbackId.set(null);
-      }
-    }, 1400);
-  }
-
   changeItemQuantity(item: CartItem, delta: number): void {
-    const cartAny = this.cart as any;
     const nextQty = item.quantity + delta;
     if (nextQty <= 0) {
       this.removeCartItem(item);
       return;
     }
-    if (typeof cartAny.updateQuantity === 'function') {
-      cartAny.updateQuantity(item.key, delta);
-    } else if (typeof cartAny.changeQuantity === 'function') {
-      cartAny.changeQuantity(item.key, delta);
-    }
+    this.cart.updateQuantity(item.key, delta);
     this.saveCheckoutDraft();
   }
 
   removeCartItem(item: CartItem): void {
-    const cartAny = this.cart as any;
-    if (typeof cartAny.removeItem === 'function') {
-      cartAny.removeItem(item.key);
-    } else if (typeof cartAny.removeFromCart === 'function') {
-      cartAny.removeFromCart(item.key);
-    }
+    this.cart.removeItem(item.key);
     this.saveCheckoutDraft();
   }
 
@@ -350,11 +471,17 @@ export class PurchaseCoffee implements OnInit {
 
   closeCartDrawer(): void {
     this.saveCheckoutDraft();
+    this.addressSuggestions.set([]);
+    this.destroyLeafletMap();
     this.drawerOpen.set(false);
   }
 
   goToStep(step: 'cart' | 'delivery' | 'confirm'): void {
     this.orderError.set('');
+    this.addressSuggestions.set([]);
+    if (step !== 'delivery') {
+      this.destroyLeafletMap();
+    }
     this.checkoutStep.set(step);
     this.saveCheckoutDraft();
     if (step === 'delivery') {
@@ -362,76 +489,235 @@ export class PurchaseCoffee implements OnInit {
     }
   }
 
+  // --- GEOAPIFY AUTOCOMPLETE & LEAFLET MAP ---
+
+  onDeliveryLocationInput(query: string): void {
+    this.deliveryForm.latitude = null;
+    this.deliveryForm.longitude = null;
+    this.deliveryForm.mapsUrl = '';
+    this.leafletMarker?.setOpacity(0);
+    this.addressSearchError.set('');
+    this.addressSuggestions.set([]);
+    this.saveCheckoutDraft();
+
+    if (this.searchDebounceTimer) {
+      clearTimeout(this.searchDebounceTimer);
+    }
+
+    const trimmed = (query || '').trim();
+    if (trimmed.length < 3) {
+      this.addressSuggestions.set([]);
+      this.searchingAddress.set(false);
+      return;
+    }
+
+    this.searchDebounceTimer = setTimeout(() => {
+      this.fetchGeoapifySuggestions(trimmed);
+    }, 250);
+  }
+
+  private async fetchGeoapifySuggestions(query: string): Promise<void> {
+    this.activeSearchController?.abort();
+    this.activeSearchController = new AbortController();
+    this.searchingAddress.set(true);
+
+    try {
+      const params = new URLSearchParams({ text: query });
+      if (this.deliveryForm.latitude !== null && this.deliveryForm.longitude !== null) {
+        params.set('lat', String(this.deliveryForm.latitude));
+        params.set('lon', String(this.deliveryForm.longitude));
+      }
+
+      const response = await fetch(
+        `${this.getApiBase()}/config/geocode/autocomplete?${params.toString()}`,
+        { signal: this.activeSearchController.signal }
+      );
+      if (!response.ok) {
+        const error = await response.json().catch(() => null);
+        this.addressSearchError.set(
+          error?.message || 'Address search is temporarily unavailable.'
+        );
+        this.searchingAddress.set(false);
+        return;
+      }
+
+      const data = await response.json();
+      this.addressSuggestions.set(Array.isArray(data.results) ? data.results : []);
+      this.searchingAddress.set(false);
+    } catch (err: any) {
+      if (err?.name !== 'AbortError') {
+        this.addressSearchError.set('Could not reach address search. Please try again.');
+        this.searchingAddress.set(false);
+      }
+    }
+  }
+
+  selectAddressSuggestion(suggestion: GeoapifySuggestion): void {
+    this.addressSuggestions.set([]);
+    this.addressSearchError.set('');
+    this.syncCountyFromGeoapify(suggestion);
+    this.setPinnedCoordinates(suggestion.lat, suggestion.lon, suggestion.formatted, 16);
+  }
+
+  useCurrentGpsLocation(): void {
+    if (!isPlatformBrowser(this.platformId) || !navigator.geolocation) {
+      this.orderError.set('GPS location is not supported by your browser.');
+      return;
+    }
+
+    this.locatingGps.set(true);
+    this.orderError.set('');
+
+    navigator.geolocation.getCurrentPosition(
+      async (position) => {
+        const lat = position.coords.latitude;
+        const lng = position.coords.longitude;
+        this.locatingGps.set(false);
+        await this.reverseGeocodeAndPin(lat, lng, 16);
+      },
+      () => {
+        this.locatingGps.set(false);
+        this.orderError.set(
+          'Could not read GPS location. Please allow location permission or drag the map pin manually.'
+        );
+      },
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
+  }
+
+  private async reverseGeocodeAndPin(lat: number, lng: number, zoom?: number): Promise<void> {
+    this.setPinnedCoordinates(lat, lng, undefined, zoom);
+
+    try {
+      const params = new URLSearchParams({ lat: String(lat), lon: String(lng) });
+      const res = await fetch(
+        `${this.getApiBase()}/config/geocode/reverse?${params.toString()}`
+      );
+      if (!res.ok) {
+        this.addressSearchError.set('Address lookup is unavailable; the pin coordinates were saved.');
+        return;
+      }
+
+      const data = await res.json();
+      const first: GeoapifySuggestion | undefined = data.results?.[0];
+      if (first) {
+        this.syncCountyFromGeoapify(first);
+        if (first.formatted) {
+          this.deliveryForm.deliveryLocation = first.formatted;
+          this.saveCheckoutDraft();
+        }
+      }
+    } catch {
+      this.addressSearchError.set('Address lookup is unavailable; the pin coordinates were saved.');
+    }
+  }
+
+  private syncCountyFromGeoapify(place: GeoapifySuggestion): void {
+    const rawRegion = `${place.county || ''} ${place.state || ''} ${place.city || ''}`.toLowerCase();
+    const matchedCounty = this.counties.find((c) => rawRegion.includes(c.toLowerCase()));
+    if (matchedCounty) {
+      this.deliveryForm.county = matchedCounty;
+    }
+  }
+
+  private setPinnedCoordinates(
+    lat: number,
+    lng: number,
+    formattedAddress?: string,
+    zoom?: number
+  ): void {
+    const roundedLat = Number(lat.toFixed(6));
+    const roundedLng = Number(lng.toFixed(6));
+
+    this.deliveryForm.latitude = roundedLat;
+    this.deliveryForm.longitude = roundedLng;
+    this.deliveryForm.mapsUrl = this.getOpenStreetMapUrl(roundedLat, roundedLng, zoom);
+    if (formattedAddress) {
+      this.deliveryForm.deliveryLocation = formattedAddress;
+    }
+
+    if (this.leafletMarker) {
+      this.leafletMarker.setOpacity(1);
+      this.leafletMarker.setLatLng([roundedLat, roundedLng]);
+    }
+    if (this.leafletMap) {
+      if (zoom) {
+        this.leafletMap.setView([roundedLat, roundedLng], zoom);
+      } else {
+        this.leafletMap.panTo([roundedLat, roundedLng]);
+      }
+    }
+
+    this.saveCheckoutDraft();
+  }
+
+  private getOpenStreetMapUrl(lat: number, lon: number, zoom = 16): string {
+    return `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=${zoom}/${lat}/${lon}`;
+  }
+
   async initDeliveryMap(): Promise<void> {
     if (!isPlatformBrowser(this.platformId)) return;
 
-    const loaded = await this.configService.loadGoogleMapsScript();
-    this.mapsReady.set(loaded);
-    if (!loaded || typeof google === 'undefined' || !google.maps) return;
-
-    setTimeout(() => {
-      const mapEl = document.getElementById('delivery-map');
-      const inputEl = document.getElementById('delivery-address-input') as HTMLInputElement | null;
-      if (!mapEl || !inputEl) return;
-
-      const initialPos = {
-        lat: this.deliveryForm.latitude || -1.286389,
-        lng: this.deliveryForm.longitude || 36.817223
-      };
-
-      const map = new google.maps.Map(mapEl, {
-        center: initialPos,
-        zoom: 13,
-        mapTypeControl: false,
-        streetViewControl: false
-      });
-
-      const marker = new google.maps.Marker({
-        position: initialPos,
-        map,
-        draggable: true
-      });
-
-      const geocoder = new google.maps.Geocoder();
-
-      const updateLocation = (lat: number, lng: number, formattedAddress?: string) => {
-        this.deliveryForm.latitude = lat;
-        this.deliveryForm.longitude = lng;
-        this.deliveryForm.mapsUrl = `https://www.google.com/maps?q=${lat},${lng}`;
-        if (formattedAddress) {
-          this.deliveryForm.deliveryLocation = formattedAddress;
-        }
-        this.saveCheckoutDraft();
-      };
-
-      if (google.maps.places) {
-        const autocomplete = new google.maps.places.Autocomplete(inputEl, {
-          componentRestrictions: { country: 'ke' },
-          fields: ['formatted_address', 'geometry', 'name']
-        });
-
-        autocomplete.addListener('place_changed', () => {
-          const place = autocomplete.getPlace();
-          if (!place.geometry?.location) return;
-          const lat = place.geometry.location.lat();
-          const lng = place.geometry.location.lng();
-          map.setCenter({ lat, lng });
-          map.setZoom(16);
-          marker.setPosition({ lat, lng });
-          updateLocation(lat, lng, place.formatted_address || place.name);
-        });
+    try {
+      if (!this.leafletModule) {
+        const imported = await import('leaflet');
+        this.leafletModule = imported.default || imported;
       }
 
-      marker.addListener('dragend', () => {
-        const pos = marker.getPosition();
-        const lat = pos.lat();
-        const lng = pos.lng();
-        geocoder.geocode({ location: { lat, lng } }, (results: any, status: string) => {
-          const addr = status === 'OK' && results?.[0] ? results[0].formatted_address : undefined;
-          updateLocation(lat, lng, addr);
+      setTimeout(() => {
+        const mapEl = document.getElementById('delivery-map');
+        if (!mapEl || !this.leafletModule) return;
+
+        this.destroyLeafletMap();
+
+        const L = this.leafletModule;
+        const initialLat = this.deliveryForm.latitude ?? -1.286389;
+        const initialLng = this.deliveryForm.longitude ?? 36.817223;
+
+        this.leafletMap = L.map(mapEl, {
+          center: [initialLat, initialLng],
+          zoom: 14,
+          zoomControl: true
         });
-      });
-    }, 100);
+
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          maxZoom: 19,
+          attribution: '&copy; OpenStreetMap contributors'
+        }).addTo(this.leafletMap);
+
+        const pinIcon = L.divIcon({
+          className: 'kilimo-map-pin',
+          html: `
+            <div style="width:32px;height:32px;display:flex;align-items:center;justify-content:center;filter:drop-shadow(0 3px 5px rgba(0,0,0,0.35));">
+              <svg viewBox="0 0 24 24" width="32" height="32" fill="#2E7D32" stroke="#FFFFFF" stroke-width="1.8">
+                <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5z"/>
+              </svg>
+            </div>
+          `,
+          iconSize: [32, 32],
+          iconAnchor: [16, 32]
+        });
+
+        this.leafletMarker = L.marker([initialLat, initialLng], {
+          draggable: true,
+          icon: pinIcon
+        }).addTo(this.leafletMap);
+
+        this.leafletMarker.on('dragend', () => {
+          const pos = this.leafletMarker.getLatLng();
+          this.reverseGeocodeAndPin(pos.lat, pos.lng);
+        });
+
+        this.leafletMap.on('click', (e: any) => {
+          this.reverseGeocodeAndPin(e.latlng.lat, e.latlng.lng);
+        });
+
+        this.mapsReady.set(true);
+        setTimeout(() => this.leafletMap?.invalidateSize(), 150);
+      }, 80);
+    } catch {
+      this.mapsReady.set(false);
+    }
   }
 
   proceedToConfirm(): void {
@@ -445,21 +731,47 @@ export class PurchaseCoffee implements OnInit {
       return;
     }
 
-    if (!this.deliveryForm.mapsUrl && this.deliveryForm.latitude && this.deliveryForm.longitude) {
-      this.deliveryForm.mapsUrl = `https://www.google.com/maps?q=${this.deliveryForm.latitude},${this.deliveryForm.longitude}`;
+    if (
+      !this.deliveryForm.mapsUrl &&
+      this.deliveryForm.latitude !== null &&
+      this.deliveryForm.longitude !== null
+    ) {
+      this.deliveryForm.mapsUrl = this.getOpenStreetMapUrl(
+        this.deliveryForm.latitude,
+        this.deliveryForm.longitude
+      );
     }
 
     this.goToStep('confirm');
   }
 
   submitOrder(): void {
-    // Hard double-click & duplicate submission lock
     if (this.submittingOrder() || this.cart.items().length === 0) return;
 
     this.submittingOrder.set(true);
     this.orderError.set('');
 
+    const mappedItems = this.cart.items().map((item: any) => {
+      const isGreen =
+        item.coffeeForm === 'Green Beans' ||
+        item.roastLevel === 'Green Beans' ||
+        item.grind === 'Unroasted Green Beans';
+
+      return {
+        grade: item.grade || 'AA',
+        region: item.region || item.name || 'Nyeri',
+        coffeeForm: isGreen ? 'Green Beans' : 'Roasted Beans',
+        roastLevel: isGreen ? null : item.roastLevel || 'Medium Roast',
+        grind: isGreen ? 'Unroasted Green Beans' : item.grind || 'Whole Bean',
+        packSize: item.packSize || item.size || '500g',
+        quantity: Number(item.quantity) || 1,
+        unitPrice: Number(item.unitPrice ?? item.price) || 0
+      };
+    });
+
     const payload = {
+      saleType: 'Local Sale',
+      deliveryMethod: this.deliveryForm.deliveryMethod,
       customer: {
         fullName: this.deliveryForm.fullName.trim(),
         phone: this.deliveryForm.phone.trim(),
@@ -472,7 +784,7 @@ export class PurchaseCoffee implements OnInit {
         longitude: this.deliveryForm.longitude,
         mapsUrl: this.deliveryForm.mapsUrl
       },
-      items: this.cart.items(),
+      items: mappedItems,
       subtotal: this.subtotal(),
       deliveryFee: this.deliveryFee(),
       totalAmount: this.grandTotal()
