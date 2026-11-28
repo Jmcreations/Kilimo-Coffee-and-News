@@ -7,13 +7,13 @@
       <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
         <div class="max-w-2xl space-y-3">
           <span class="inline-block px-3 py-1 rounded-full bg-[#2E7D32]/25 text-[#66BB6A] text-xs font-semibold uppercase tracking-wider">
-            Direct Cooperative Lots &bull; 50g to 5kg Local Packs
+            Direct Cooperative Lots &bull; 50g to 5kg Whole Bean Packs
           </span>
           <h1 class="font-serif text-3xl sm:text-5xl font-semibold text-white leading-tight">
             Kenyan Highland Coffee Store
           </h1>
           <p class="text-sm sm:text-base text-white/75 leading-relaxed">
-            Build your exact Kenyan coffee order—choose any grade, select your preferred growing region, and pick Green Beans, Medium Roast, or Dark Roast in packs from 50g up to 5kg.
+            Build your exact Kenyan coffee order—choose any grade, select from our 7 growing regions, and pick Whole Green Beans, Medium Roast, or Dark Roast in packs from 50g up to 5kg.
           </p>
         </div>
 
@@ -39,7 +39,7 @@
               </span>
             </div>
             <p class="text-xs text-white/75 mt-1">
-              All grades &amp; regions available in Green Beans, Medium Roast, or Dark Roast with nationwide delivery.
+              All grades &amp; 7 regions available as Whole Green Beans, Medium Roast, or Dark Roast.
             </p>
           </div>
         </div>
@@ -123,7 +123,7 @@
           </div>
         </div>
 
-        <!-- STEP 2: CHOOSE ORIGIN REGION -->
+        <!-- STEP 2: CHOOSE ORIGIN REGION (7 REGIONS) -->
         <div class="bg-white rounded-2xl border border-[#4B3621]/15 p-6 sm:p-7 shadow-2xs space-y-4">
           <div class="flex items-center justify-between gap-2">
             <div>
@@ -132,7 +132,7 @@
                 Choose Origin Region
               </h2>
             </div>
-            <span class="text-xs text-[#333333]/65">Grade {{ selectedGrade() }} from any region</span>
+            <span class="text-xs text-[#333333]/65">Grade {{ selectedGrade() }} from any of our 7 regions</span>
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
@@ -160,7 +160,7 @@
           </div>
         </div>
 
-        <!-- STEP 3: CHOOSE HOW YOU WANT IT (GREEN BEANS, MEDIUM ROAST, DARK ROAST) -->
+        <!-- STEP 3: CHOOSE HOW YOU WANT IT (WHOLE BEANS ONLY: GREEN, MEDIUM, DARK) -->
         <div class="bg-white rounded-2xl border border-[#4B3621]/15 p-6 sm:p-7 shadow-2xs space-y-4">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
@@ -203,27 +203,9 @@
             }
           </div>
 
-          <!-- Optional Grind Selector when Medium Roast or Dark Roast is chosen -->
-          @if (selectedPrep() !== 'Green Beans') {
-            <div class="pt-3 border-t border-[#4B3621]/10">
-              <label class="block text-xs font-semibold text-[#4B3621] mb-2">
-                Grind Preference for {{ selectedPrep() }}
-              </label>
-              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                @for (grindOpt of ['Whole Bean', 'Filter / Pour-Over', 'Espresso', 'French Press']; track grindOpt) {
-                  <button
-                    type="button"
-                    (click)="selectedGrind.set(grindOpt)"
-                    [class]="selectedGrind() === grindOpt
-                      ? 'bg-[#2E7D32] text-white border-[#2E7D32]'
-                      : 'bg-[#FDFCF5] text-[#4B3621] border-[#4B3621]/20 hover:border-[#2E7D32]'"
-                    class="py-2 px-3 rounded-lg border text-xs font-semibold transition-colors cursor-pointer">
-                    {{ grindOpt }}
-                  </button>
-                }
-              </div>
-            </div>
-          }
+          <div class="px-3.5 py-2.5 rounded-xl bg-[#FDFCF5] border border-[#4B3621]/15 text-xs text-[#4B3621]/85">
+            All local orders are dispatched strictly as <span class="font-semibold">Whole Beans</span> to preserve peak freshness (ground coffee is not offered).
+          </div>
         </div>
 
         <!-- STEP 4: CHOOSE PACK SIZE (50g TO 5kg) -->
@@ -302,12 +284,10 @@
                 <span class="text-[#333333]/65">Preparation</span>
                 <span class="font-semibold text-[#4B3621]">{{ selectedPrep() }}</span>
               </div>
-              @if (selectedPrep() !== 'Green Beans') {
-                <div class="flex justify-between">
-                  <span class="text-[#333333]/65">Grind</span>
-                  <span class="font-semibold text-[#4B3621]">{{ selectedGrind() }}</span>
-                </div>
-              }
+              <div class="flex justify-between">
+                <span class="text-[#333333]/65">Bean Format</span>
+                <span class="font-semibold text-[#4B3621]">Whole Beans</span>
+              </div>
               <div class="flex justify-between">
                 <span class="text-[#333333]/65">Pack Size</span>
                 <span class="font-semibold text-[#2E7D32]">{{ selectedPackSize() }}</span>
@@ -466,14 +446,11 @@
                   <div class="p-4 rounded-xl bg-white border border-[#4B3621]/10 flex items-center justify-between gap-3">
                     <div class="min-w-0">
                       <h4 class="font-serif text-base font-semibold text-[#4B3621] truncate">
-                        {{ item.productName || item.region }} &bull; Grade {{ item.grade || 'AA' }}
+                        {{ item.region }} &bull; Grade {{ item.grade || 'AA' }}
                       </h4>
                       <p class="text-xs text-[#333333]/70">
                         {{ item.packSize }} &bull;
-                        {{ item.roastLevel || item.coffeeForm || item.grindPreference }}
-                        @if (item.roastLevel && item.grindPreference) {
-                          <span> ({{ item.grindPreference }})</span>
-                        }
+                        {{ item.roastLevel || item.coffeeForm }} &bull; Whole Beans
                       </p>
                       <p class="text-xs font-bold text-[#2E7D32] mt-1">
                         KES {{ (item.unitPrice * item.quantity) | number }}
@@ -636,20 +613,17 @@
 
                 <div class="flex items-center justify-between text-[11px] text-[#333333]/65 mt-1.5">
                   <span>Click anywhere on the map or drag the green pin to your gate.</span>
-                  @if (deliveryForm.latitude !== null && deliveryForm.longitude !== null) {
-                    <span class="font-mono">
-                      {{ deliveryForm.latitude | number:'1.4-4' }}, {{ deliveryForm.longitude | number:'1.4-4' }}
-                    </span>
-                  }
+                  <span class="font-mono">
+                    {{ deliveryForm.latitude | number:'1.4-4' }}, {{ deliveryForm.longitude | number:'1.4-4' }}
+                  </span>
                 </div>
-                @if (addressSearchError()) {
-                  <p class="mt-1 text-[11px] text-amber-800" role="status">
-                    {{ addressSearchError() }}
-                  </p>
+
+                @if (geocodeNotice()) {
+                  <p class="text-[11px] text-amber-700 mt-1">{{ geocodeNotice() }}</p>
                 }
-                <p class="mt-1 text-[10px] text-[#333333]/55">
-                  Address search by <a href="https://www.geoapify.com/" target="_blank" rel="noopener noreferrer" class="underline">Geoapify</a>
-                  &middot; Map data &copy; OpenStreetMap contributors
+
+                <p class="text-[10px] text-[#333333]/55 mt-0.5">
+                  Address search by <a href="https://www.geoapify.com/" target="_blank" rel="noopener noreferrer" class="underline">Geoapify</a> &middot; Map data &copy; OpenStreetMap contributors
                 </p>
               </div>
 
@@ -680,7 +654,7 @@
                     target="_blank"
                     rel="noopener noreferrer"
                     class="inline-block text-xs font-semibold text-[#2E7D32] underline">
-                    Open Pinned Location in OpenStreetMap &nearr;
+                    Verify Pinned Location on Map &nearr;
                   </a>
                 }
               </div>
@@ -690,8 +664,8 @@
                 @for (item of cart.items(); track item.key) {
                   <div class="flex justify-between gap-2">
                     <span>
-                      {{ item.quantity }}&times; {{ item.productName || item.region }} Grade {{ item.grade || 'AA' }}
-                      ({{ item.packSize }} &bull; {{ item.roastLevel || item.coffeeForm }})
+                      {{ item.quantity }}&times; {{ item.region }} Grade {{ item.grade || 'AA' }}
+                      ({{ item.packSize }} &bull; {{ item.roastLevel || item.coffeeForm }} &bull; Whole Beans)
                     </span>
                     <span class="font-semibold shrink-0">KES {{ (item.unitPrice * item.quantity) | number }}</span>
                   </div>

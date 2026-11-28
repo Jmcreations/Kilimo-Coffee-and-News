@@ -9,6 +9,7 @@ const orderItemSchema = new mongoose.Schema(
     },
     region: {
       type: String,
+      enum: ['Kirinyaga', 'Nyeri', "Murang'a", 'Kiambu', 'Kericho', 'Nandi', 'Machakos'],
       required: true,
       trim: true
     },
@@ -22,9 +23,9 @@ const orderItemSchema = new mongoose.Schema(
       enum: ['Medium Roast', 'Dark Roast', null],
       default: null
     },
-    grind: {
+    beanFormat: {
       type: String,
-      default: 'Whole Bean',
+      default: 'Whole Beans',
       trim: true
     },
     packSize: {

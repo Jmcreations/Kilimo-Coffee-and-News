@@ -19,6 +19,23 @@ const ALLOWED_PACK_SIZES = [
   '5kg'
 ];
 
+const ALLOWED_REGIONS = [
+  'Kirinyaga',
+  'Nyeri',
+  "Murang'a",
+  'Kiambu',
+  'Kericho',
+  'Nandi',
+  'Machakos'
+];
+
+function normalizeRegion(rawRegion) {
+  const cleaned = (rawRegion || '').trim();
+  if (/^murang'?a$/i.test(cleaned)) return "Murang'a";
+  const match = ALLOWED_REGIONS.find((r) => r.toLowerCase() === cleaned.toLowerCase());
+  return match || 'Kirinyaga';
+}
+
 // POST /api/orders - Public & authenticated customer local coffee checkout
 router.post('/', async (req, res) => {
   try {
@@ -40,9 +57,7 @@ router.post('/', async (req, res) => {
     const normalizedItems = items.map((item) => {
       const rawForm = (item.coffeeForm || item.roastOption || '').trim();
       const isGreen =
-        rawForm === 'Green Beans' ||
-        item.roastLevel === 'Green Beans' ||
-        item.grind === 'Unroasted Green Beans';
+        rawForm === 'Green Beans' || item.roastLevel === 'Green Beans';
 
       const resolvedCoffeeForm = isGreen ? 'Green Beans' : 'Roasted Beans';
 
@@ -58,12 +73,10 @@ router.post('/', async (req, res) => {
 
       return {
         grade: (item.grade || 'AA').trim().toUpperCase(),
-        region: (item.region || 'Nyeri').trim(),
+        region: normalizeRegion(item.region),
         coffeeForm: resolvedCoffeeForm,
         roastLevel: resolvedRoast,
-        grind: isGreen
-          ? 'Unroasted Green Beans'
-          : (item.grindPreference || item.grind || 'Whole Bean').trim(),
+        beanFormat: 'Whole Beans',
         packSize: resolvedPackSize,
         quantity: Math.max(1, Number(item.quantity) || 1),
         unitPrice: Math.max(0, Number(item.unitPrice ?? item.price) || 0)
@@ -81,9 +94,7 @@ router.post('/', async (req, res) => {
     const lng = typeof customer.longitude === 'number' ? customer.longitude : null;
     const mapsUrl =
       customer.mapsUrl ||
-      (lat !== null && lng !== null
-        ? `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lng}#map=16/${lat}/${lng}`
-        : '');
+      (lat !== null && lng !== null ? `https://www.google.com/maps?q=${lat},${lng}` : '');
 
     const normalizedCustomer = {
       fullName: customer.fullName.trim(),
