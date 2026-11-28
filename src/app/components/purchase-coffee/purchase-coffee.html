@@ -32,7 +32,7 @@
 
         <button
           type="button"
-          (click)="openCartDrawer('cart')"
+          (click)="openCartDrawer()"
           class="ml-1 inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#FDFCF5] text-[#4B3621] hover:bg-white font-semibold text-xs sm:text-sm shadow-md transition-colors cursor-pointer">
           <span>Cart ({{ cart.totalItems() }})</span>
           <span class="text-[#2E7D32] font-bold">KES {{ subtotal() | number }}</span>
@@ -141,12 +141,12 @@
     </div>
   </div>
 
-  <!-- Floating Bottom Cart Bar (When Cart Has Items) -->
+  <!-- Floating Bottom Cart Bar -->
   @if (cart.totalItems() > 0 && !drawerOpen()) {
     <div class="fixed bottom-5 inset-x-4 sm:inset-x-auto sm:right-6 z-30">
       <button
         type="button"
-        (click)="openCartDrawer('cart')"
+        (click)="openCartDrawer()"
         class="w-full sm:w-auto flex items-center justify-between gap-5 px-5 py-3.5 rounded-2xl bg-[#1A110A] text-white shadow-2xl border border-white/15 hover:bg-[#261A11] transition-colors cursor-pointer">
         <div class="flex items-center gap-3">
           <span class="w-7 h-7 rounded-full bg-[#2E7D32] text-white text-xs font-bold flex items-center justify-center">
@@ -157,7 +157,7 @@
             <div class="text-sm font-bold">KES {{ subtotal() | number }}</div>
           </div>
         </div>
-        <span class="text-xs font-semibold text-[#66BB6A]">Checkout &rarr;</span>
+        <span class="text-xs font-semibold text-[#66BB6A]">Resume Checkout &rarr;</span>
       </button>
     </div>
   }
@@ -165,10 +165,8 @@
   <!-- SLIDE-OVER CART & GOOGLE MAPS CHECKOUT DRAWER -->
   @if (drawerOpen()) {
     <div class="fixed inset-0 z-50 flex justify-end">
-      <!-- Backdrop -->
       <div (click)="closeCartDrawer()" class="fixed inset-0 bg-black/60 backdrop-blur-2xs"></div>
 
-      <!-- Drawer Panel -->
       <div class="relative z-10 w-full max-w-lg bg-[#FDFCF5] text-[#333333] h-full flex flex-col shadow-2xl">
         <!-- Drawer Header -->
         <div class="px-6 py-4 bg-[#1A110A] text-white flex items-center justify-between">
@@ -184,7 +182,12 @@
                 Confirm Order
               }
             </h2>
-            <p class="text-xs text-white/65">Kilimo Coffee Direct Dispatch</p>
+            <p class="text-xs text-white/65">
+              Kilimo Coffee Direct Dispatch
+              @if (draftSavedAt()) {
+                <span class="text-[#66BB6A]"> &bull; {{ draftSavedAt() }}</span>
+              }
+            </p>
           </div>
           <button
             type="button"
@@ -210,7 +213,7 @@
               </div>
               <h3 class="font-serif text-2xl font-semibold text-[#4B3621]">Thank You for Your Order!</h3>
               <p class="text-sm text-[#333333]/80">
-                Reference <span class="font-mono font-bold text-[#2E7D32]">{{ orderSuccessNumber() }}</span> has been logged for dispatch. Our team will reach out shortly to coordinate delivery.
+                Reference <span class="font-mono font-bold text-[#2E7D32]">{{ orderSuccessNumber() }}</span> has been logged for dispatch. You can track its live status anytime from your Account page.
               </p>
               <button
                 type="button"
@@ -270,6 +273,7 @@
                   <input
                     type="text"
                     [(ngModel)]="deliveryForm.fullName"
+                    (ngModelChange)="saveCheckoutDraft()"
                     placeholder="e.g. Wanjiku Kamau"
                     class="w-full px-3.5 py-2.5 rounded-lg border border-[#4B3621]/20 bg-white text-sm"
                   />
@@ -279,6 +283,7 @@
                   <input
                     type="tel"
                     [(ngModel)]="deliveryForm.phone"
+                    (ngModelChange)="saveCheckoutDraft()"
                     placeholder="e.g. 0712 345 678"
                     class="w-full px-3.5 py-2.5 rounded-lg border border-[#4B3621]/20 bg-white text-sm"
                   />
@@ -286,22 +291,22 @@
               </div>
 
               <div>
-                <label class="block text-xs font-semibold text-[#4B3621] mb-1">Email Address</label>
+                <label class="block text-xs font-semibold text-[#4B3621] mb-1">Email Address (Links Order to Your Account)</label>
                 <input
                   type="email"
                   [(ngModel)]="deliveryForm.email"
+                  (ngModelChange)="saveCheckoutDraft()"
                   placeholder="you@example.com"
                   class="w-full px-3.5 py-2.5 rounded-lg border border-[#4B3621]/20 bg-white text-sm"
                 />
               </div>
 
-              <!-- Delivery Method (Flat-rate only — no free delivery) -->
               <div>
                 <label class="block text-xs font-semibold text-[#4B3621] mb-1.5">Delivery Option *</label>
                 <div class="grid grid-cols-2 gap-2.5">
                   <button
                     type="button"
-                    (click)="deliveryForm.deliveryMethod = 'Doorstep Delivery'"
+                    (click)="deliveryForm.deliveryMethod = 'Doorstep Delivery'; saveCheckoutDraft()"
                     [class]="deliveryForm.deliveryMethod === 'Doorstep Delivery'
                       ? 'bg-[#4B3621] text-white border-[#4B3621]'
                       : 'bg-white text-[#4B3621] border-[#4B3621]/20'"
@@ -312,7 +317,7 @@
 
                   <button
                     type="button"
-                    (click)="deliveryForm.deliveryMethod = 'Pickup Station'"
+                    (click)="deliveryForm.deliveryMethod = 'Pickup Station'; saveCheckoutDraft()"
                     [class]="deliveryForm.deliveryMethod === 'Pickup Station'
                       ? 'bg-[#4B3621] text-white border-[#4B3621]'
                       : 'bg-white text-[#4B3621] border-[#4B3621]/20'"
@@ -327,6 +332,7 @@
                 <label class="block text-xs font-semibold text-[#4B3621] mb-1">County *</label>
                 <select
                   [(ngModel)]="deliveryForm.county"
+                  (ngModelChange)="saveCheckoutDraft()"
                   class="w-full px-3.5 py-2.5 rounded-lg border border-[#4B3621]/20 bg-white text-sm">
                   @for (c of counties; track c) {
                     <option [value]="c">{{ c }}</option>
@@ -334,7 +340,6 @@
                 </select>
               </div>
 
-              <!-- Google Maps Search & Draggable Pin -->
               <div>
                 <label class="block text-xs font-semibold text-[#4B3621] mb-1">
                   Search Delivery Address or Drag Map Pin *
@@ -343,6 +348,7 @@
                   id="delivery-address-input"
                   type="text"
                   [(ngModel)]="deliveryForm.deliveryLocation"
+                  (ngModelChange)="saveCheckoutDraft()"
                   placeholder="Search estate, street, or landmark in Kenya..."
                   class="w-full px-3.5 py-2.5 rounded-lg border border-[#4B3621]/20 bg-white text-sm mb-2.5"
                 />
@@ -365,6 +371,7 @@
                 <input
                   type="text"
                   [(ngModel)]="deliveryForm.notes"
+                  (ngModelChange)="saveCheckoutDraft()"
                   placeholder="Apartment number, gate code, or landmark..."
                   class="w-full px-3.5 py-2.5 rounded-lg border border-[#4B3621]/20 bg-white text-sm"
                 />
@@ -448,12 +455,14 @@
               <div class="grid grid-cols-2 gap-3">
                 <button
                   type="button"
+                  [disabled]="submittingOrder()"
                   (click)="goToStep('delivery')"
                   class="py-3 rounded-xl border border-[#4B3621]/20 text-[#4B3621] font-semibold text-sm cursor-pointer">
                   &larr; Edit Delivery
                 </button>
                 <button
                   type="button"
+                  appPreventDoubleClick
                   [disabled]="submittingOrder()"
                   (click)="submitOrder()"
                   class="py-3 rounded-xl bg-[#2E7D32] hover:bg-[#256628] disabled:opacity-60 text-white font-semibold text-sm cursor-pointer">

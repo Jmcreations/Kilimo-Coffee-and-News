@@ -1,7 +1,15 @@
 <div class="bg-[#4B3621] text-white border-b border-white/10 px-4 sm:px-6 lg:px-8 py-3">
   <div class="max-w-7xl mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-    <!-- Workspace Navigation Links -->
+    <!-- Brand Bar Home Return + Workspace Navigation Links -->
     <div class="flex flex-wrap items-center gap-2">
+      <a
+        routerLink="/"
+        class="inline-flex items-center gap-2 pr-3 mr-1 border-r border-white/15 text-white hover:text-[#66BB6A] transition-colors">
+        <img src="/logo.jpeg" alt="Kilimo Coffee" class="w-7 h-7 rounded-lg object-cover border border-white/20" />
+        <span class="font-serif text-sm sm:text-base font-semibold">Kilimo Coffee</span>
+        <span class="text-[11px] px-2 py-0.5 rounded-md bg-white/10 text-white/80">Home</span>
+      </a>
+
       @if (auth.hasRole('journalist', 'admin')) {
         <a
           routerLink="/post-news"
@@ -12,38 +20,41 @@
       }
       @if (auth.hasRole('delivery', 'admin')) {
         <a
-        routerLink="/delivery-orders"
-        routerLinkActive="bg-[#2E7D32] text-white shadow-xs"
-        class="px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium text-white/85 hover:text-white hover:bg-white/10 transition-colors">
-        Delivery Orders
-      </a>
-    }
-    @if (auth.hasRole('admin')) {
-      <a
-        routerLink="/admin"
-        routerLinkActive="bg-[#2E7D32] text-white shadow-xs"
-        class="px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium text-white/85 hover:text-white hover:bg-white/10 transition-colors">
-        Admin Console
-      </a>
+          routerLink="/delivery-orders"
+          routerLinkActive="bg-[#2E7D32] text-white shadow-xs"
+          class="px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium text-white/85 hover:text-white hover:bg-white/10 transition-colors">
+          Delivery Orders
+        </a>
+      }
+      @if (auth.hasRole('admin')) {
+        <a
+          routerLink="/admin"
+          routerLinkActive="bg-[#2E7D32] text-white shadow-xs"
+          class="px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium text-white/85 hover:text-white hover:bg-white/10 transition-colors">
+          Admin Console
+        </a>
+      }
+    </div>
+
+    <!-- Logged-In User Profile Link & Logout -->
+    @if (auth.currentUser(); as user) {
+      <div class="flex items-center justify-between sm:justify-end gap-3 text-xs sm:text-sm">
+        <a
+          routerLink="/account"
+          class="text-white/90 hover:text-white inline-flex items-center gap-1.5 underline-offset-4 hover:underline">
+          <span>{{ user.name }}</span>
+          <span class="px-2 py-0.5 rounded-full bg-white/15 text-[11px] uppercase tracking-wider font-semibold">
+            {{ user.role === 'super_admin' ? 'Super Admin' : user.role }}
+          </span>
+        </a>
+
+        <button
+          type="button"
+          (click)="auth.logout()"
+          class="px-3 py-1.5 rounded-lg bg-red-600/85 hover:bg-red-600 text-white text-xs font-medium transition-colors cursor-pointer">
+          Sign Out
+        </button>
+      </div>
     }
   </div>
-  <!-- Logged-In User Badge & Logout -->
-  @if (auth.currentUser(); as user) {
-    <div class="flex items-center justify-between sm:justify-end gap-3 text-xs sm:text-sm">
-      <span class="text-white/85">
-        {{ user.name }}
-        <span class="ml-1.5 px-2 py-0.5 rounded-full bg-white/15 text-[11px] uppercase tracking-wider font-semibold">
-          {{ user.role }}
-        </span>
-      </span>
-
-      <button
-        type="button"
-        (click)="auth.logout()"
-        class="px-3 py-1.5 rounded-lg bg-red-600/85 hover:bg-red-600 text-white text-xs font-medium transition-colors cursor-pointer">
-        Sign Out
-      </button>
-    </div>
-  }
-</div>
 </div>

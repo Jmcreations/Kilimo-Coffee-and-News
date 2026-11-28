@@ -19,7 +19,7 @@ const orderItemSchema = new mongoose.Schema(
     },
     coffeeForm: {
       type: String,
-      enum: ['Roasted Beans', 'Ground Coffee'],
+      enum: ['Roasted Beans', 'Ground Coffee', 'Green Beans'],
       required: true
     },
     roastLevel: {

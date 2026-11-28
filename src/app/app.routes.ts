@@ -1,6 +1,7 @@
 import { Routes } from '@angular/router';
 import { Home } from './components/home/home';
 import { roleGuard } from './guards/role.guard';
+import { authGuard } from './guards/auth-guard';
 
 export const routes: Routes = [
   { path: '', component: Home },
@@ -30,6 +31,12 @@ export const routes: Routes = [
     path: 'sign-up',
     loadComponent: () =>
       import('./components/login/login').then((m) => m.Login)
+  },
+  {
+    path: 'account',
+    loadComponent: () =>
+      import('./components/account/account').then((m) => m.Account),
+    canActivate: [authGuard]
   },
   {
     path: 'post-news',

@@ -26,17 +26,30 @@
       <a href="#inquiry" (click)="scrollToSection('inquiry', $event)" class="px-4 py-2 rounded-xl text-white/80 hover:text-white hover:bg-white/10 transition-colors">Contact</a>
     </nav>
 
-    <!-- Right Account & Cart Icon Buttons -->
+    <!-- Right Account Pill (Shows User Name When Logged In) & Cart Icon Button -->
     <div class="flex items-center gap-2.5">
-      <a
-        [routerLink]="auth.isLoggedIn() ? auth.getPortalRoute() : '/login'"
-        class="w-10 h-10 rounded-xl bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/15 flex items-center justify-center text-white transition-colors"
-        aria-label="Account">
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-            d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-        </svg>
-      </a>
+      @if (auth.currentUser(); as user) {
+        <a
+          routerLink="/account"
+          class="h-10 px-3.5 rounded-xl bg-white/15 hover:bg-white/25 backdrop-blur-md border border-white/20 inline-flex items-center gap-2 text-white text-xs sm:text-sm font-medium transition-colors"
+          aria-label="My Account">
+          <span class="w-6 h-6 rounded-full bg-[#2E7D32] text-white text-xs font-bold flex items-center justify-center shrink-0">
+            {{ user.name.charAt(0).toUpperCase() }}
+          </span>
+          <span class="max-w-[120px] sm:max-w-[160px] truncate">{{ user.name }}</span>
+        </a>
+      } @else {
+        <a
+          routerLink="/login"
+          class="h-10 px-3.5 rounded-xl bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/15 inline-flex items-center gap-2 text-white text-xs sm:text-sm font-medium transition-colors"
+          aria-label="Sign In">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+              d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+          </svg>
+          <span class="hidden sm:inline">Sign In</span>
+        </a>
+      }
 
       <a
         routerLink="/purchase-coffee"

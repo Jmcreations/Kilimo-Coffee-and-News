@@ -5,17 +5,20 @@ import { Router } from '@angular/router';
 import { tap } from 'rxjs';
 import { environment } from '../../environments/environment';
 
-export type UserRole = string;
+export type UserRole = 'client' | 'delivery' | 'journalist' | 'admin' | 'super_admin' | string;
 
 export interface AuthUser {
   id: string;
   name: string;
   email: string;
+  phone?: string;
   role: UserRole;
+  authProvider?: string;
 }
 
 export interface StaffUser {
   id: string;
+  _id?: string;
   name: string;
   email: string;
   phone?: string;
@@ -67,16 +70,24 @@ export class AuthService {
     return !!this.getToken() && !!this.currentUser();
   }
 
-  hasRole(...roles: UserRole[]): boolean {
-    const role = this.currentUser()?.role.toLowerCase().trim();
-    return role !== undefined &&
-      (roles.some((allowedRole) => allowedRole.toLowerCase().trim() === role) ||
-        (role === 'super_admin' &&
-          roles.some((allowedRole) => allowedRole.toLowerCase().trim() === 'admin')));
+  isSuperAdmin(): boolean {
+    return (this.currentUser()?.role || '').toLowerCase() === 'super_admin';
   }
 
-  redirectByRole(): void {
-    void this.router.navigate([this.getPortalRoute()]);
+  isStaff(): boolean {
+    const role = (this.currentUser()?.role || '').toLowerCase().trim();
+    return !!role && role !== 'client';
+  }
+
+  hasRole(...roles: string[]): boolean {
+    const currentRole = (this.currentUser()?.role || '').toLowerCase().trim();
+    if (!currentRole) return false;
+
+    if (currentRole === 'super_admin') {
+      return true;
+    }
+
+    return roles.map((r) => r.toLowerCase().trim()).includes(currentRole);
   }
 
   getPortalRoute(role?: string): string {
@@ -113,6 +124,25 @@ export class AuthService {
     return this.http
       .post<AuthResponse>(`${this.authUrl}/oauth`, payload)
       .pipe(tap((res) => this.handleAuthSuccess(res)));
+  }
+
+  updateProfile(payload: {
+    name: string;
+    phone: string;
+    currentPassword?: string;
+    newPassword?: string;
+  }) {
+    return this.http
+      .put<AuthResponse>(`${this.authUrl}/profile`, payload)
+      .pipe(
+        tap((res) => {
+          if (isPlatformBrowser(this.platformId)) {
+            localStorage.setItem('kilimo_token', res.token);
+            localStorage.setItem('kilimo_user', JSON.stringify(res.user));
+          }
+          this.currentUser.set(res.user);
+        })
+      );
   }
 
   private handleAuthSuccess(res: AuthResponse): void {

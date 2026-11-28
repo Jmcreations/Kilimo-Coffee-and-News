@@ -10,6 +10,6 @@ import { CartService } from '../../services/cart-service';
   templateUrl:'./home-brand-bar.html'
 })
 export class HomeBrandBar {
-  @Input() currentPage: 'shop' | 'news' | 'detail' = 'news';
+  @Input() currentPage: 'shop' | 'news' | 'detail' | 'account' = 'news';
   cart = inject(CartService);
 }

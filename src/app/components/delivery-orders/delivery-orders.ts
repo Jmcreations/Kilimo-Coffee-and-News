@@ -6,7 +6,7 @@ import { StaffNav } from '../staff-nav/staff-nav';
 
 export interface CoffeeOrderItem {
   region: string;
-  coffeeForm: 'Roasted Beans' | 'Ground Coffee';
+  coffeeForm: 'Roasted Beans' | 'Ground Coffee' | 'Green Beans';
   roastLevel?: 'Medium Roast' | 'Dark Roast' | null;
   packSize: string;
   quantity: number;

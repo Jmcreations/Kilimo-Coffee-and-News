@@ -1,0 +1,328 @@
+<app-home-brand-bar currentPage="account" />
+
+<section class="min-h-screen bg-[#FDFCF5] text-[#333333] py-8 sm:py-12 px-4 sm:px-6 lg:px-8">
+  <div class="max-w-5xl mx-auto space-y-8">
+
+    <!-- Account Header Card -->
+    @if (auth.currentUser(); as user) {
+      <div class="bg-[#1A110A] text-white rounded-2xl p-6 sm:p-8 shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-6">
+        <div class="flex items-center gap-4">
+          <div class="w-14 h-14 rounded-2xl bg-[#2E7D32] text-white font-serif text-2xl font-bold flex items-center justify-center shrink-0">
+            {{ user.name.charAt(0).toUpperCase() }}
+          </div>
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <h1 class="font-serif text-2xl sm:text-3xl font-semibold text-white">{{ user.name }}</h1>
+              <span class="px-2.5 py-0.5 rounded-full bg-white/15 text-[#66BB6A] text-xs font-semibold uppercase tracking-wider">
+                {{ user.role === 'super_admin' ? 'Super Admin' : user.role }}
+              </span>
+            </div>
+            <p class="text-xs sm:text-sm text-white/75 mt-1">{{ user.email }}</p>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3">
+          @if (auth.isStaff()) {
+            <a
+              [routerLink]="auth.getPortalRoute()"
+              class="px-4 py-2.5 rounded-xl bg-[#2E7D32] hover:bg-[#256628] text-white text-xs sm:text-sm font-semibold transition-colors">
+              Open Staff Portal &rarr;
+            </a>
+          }
+
+          <button
+            type="button"
+            (click)="auth.logout()"
+            class="px-4 py-2.5 rounded-xl bg-red-600/85 hover:bg-red-600 text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer">
+            Log Out
+          </button>
+        </div>
+      </div>
+    }
+
+    <!-- Unfinished Checkout Draft Banner -->
+    @if (hasSavedCheckoutDraft()) {
+      <div class="p-4 sm:p-5 rounded-2xl bg-amber-50 border border-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <div class="text-xs font-bold uppercase tracking-wider text-amber-900">Saved Checkout Progress</div>
+          <p class="text-xs sm:text-sm text-amber-800 mt-0.5">
+            You have an unfinished coffee order ({{ cart.totalItems() }} item(s) in cart) with your delivery progress saved.
+          </p>
+        </div>
+        <a
+          routerLink="/purchase-coffee"
+          class="px-4 py-2 rounded-xl bg-[#4B3621] hover:bg-[#3A2919] text-white text-xs sm:text-sm font-semibold text-center shrink-0">
+          Resume Order &rarr;
+        </a>
+      </div>
+    }
+
+    <!-- Section Tabs -->
+    <div class="inline-flex flex-wrap rounded-xl bg-white p-1 border border-[#4B3621]/15">
+      <button
+        type="button"
+        (click)="activeTab.set('ongoing')"
+        [class]="activeTab() === 'ongoing' ? 'bg-[#4B3621] text-white' : 'text-[#4B3621] hover:bg-[#FDFCF5]'"
+        class="px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-colors cursor-pointer">
+        Ongoing Orders ({{ ongoingOrders().length }})
+      </button>
+      <button
+        type="button"
+        (click)="activeTab.set('history')"
+        [class]="activeTab() === 'history' ? 'bg-[#4B3621] text-white' : 'text-[#4B3621] hover:bg-[#FDFCF5]'"
+        class="px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-colors cursor-pointer">
+        Previous Orders ({{ previousOrders().length }})
+      </button>
+      <button
+        type="button"
+        (click)="activeTab.set('profile')"
+        [class]="activeTab() === 'profile' ? 'bg-[#4B3621] text-white' : 'text-[#4B3621] hover:bg-[#FDFCF5]'"
+        class="px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-colors cursor-pointer">
+        Profile Details
+      </button>
+    </div>
+
+    @if (ordersError()) {
+      <div class="p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm">
+        {{ ordersError() }}
+      </div>
+    }
+
+    <!-- TAB 1: ONGOING ORDERS -->
+    @if (activeTab() === 'ongoing') {
+      @if (loadingOrders()) {
+        <div class="bg-white rounded-2xl border border-[#4B3621]/15 p-10 text-center text-sm text-[#333333]/70">
+          Loading your active orders...
+        </div>
+      } @else if (ongoingOrders().length === 0) {
+        <div class="bg-white rounded-2xl border border-[#4B3621]/15 p-10 text-center space-y-4">
+          <h2 class="font-serif text-xl text-[#4B3621]">No ongoing deliveries right now</h2>
+          <p class="text-xs sm:text-sm text-[#333333]/75 max-w-md mx-auto">
+            When you place a coffee order using your account email, you can track its preparation and dispatch progress right here.
+          </p>
+          <a
+            routerLink="/purchase-coffee"
+            class="inline-flex items-center px-5 py-2.5 rounded-xl bg-[#2E7D32] hover:bg-[#256628] text-white text-sm font-semibold">
+            Order Kenyan Coffee &rarr;
+          </a>
+        </div>
+      } @else {
+        <div class="space-y-5">
+          @for (order of ongoingOrders(); track order._id) {
+            <div class="bg-white rounded-2xl border border-[#4B3621]/15 p-6 shadow-2xs space-y-5">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-[#4B3621]/10">
+                <div>
+                  <span class="font-mono text-xs font-bold text-[#2E7D32]">{{ getOrderCode(order) }}</span>
+                  <h3 class="font-serif text-lg font-semibold text-[#4B3621]">
+                    {{ order.deliveryMethod }} &mdash; {{ order.customer.county }}
+                  </h3>
+                  <p class="text-xs text-[#333333]/70">
+                    Placed {{ order.createdAt | date:'mediumDate' }} &bull; Drop-off: {{ order.customer.deliveryLocation }}
+                  </p>
+                </div>
+
+                <div class="sm:text-right">
+                  <span class="inline-block px-3 py-1 rounded-full bg-[#2E7D32]/15 text-[#2E7D32] text-xs font-bold uppercase">
+                    {{ order.status }}
+                  </span>
+                  <div class="font-serif text-lg font-bold text-[#4B3621] mt-1">
+                    KES {{ order.totalAmount | number }}
+                  </div>
+                </div>
+              </div>
+
+              <!-- 4-Step Live Status Bar -->
+              <div class="grid grid-cols-4 gap-2 text-center text-[11px] font-semibold">
+                <div [class]="getProgressStep(order.status) >= 1 ? 'bg-[#2E7D32] text-white' : 'bg-[#FDFCF5] text-[#4B3621]/60'" class="py-2 px-1 rounded-lg">
+                  1. Confirmed
+                </div>
+                <div [class]="getProgressStep(order.status) >= 2 ? 'bg-[#2E7D32] text-white' : 'bg-[#FDFCF5] text-[#4B3621]/60'" class="py-2 px-1 rounded-lg">
+                  2. Prepared
+                </div>
+                <div [class]="getProgressStep(order.status) >= 3 ? 'bg-[#2E7D32] text-white' : 'bg-[#FDFCF5] text-[#4B3621]/60'" class="py-2 px-1 rounded-lg">
+                  3. On the Way
+                </div>
+                <div [class]="getProgressStep(order.status) >= 4 ? 'bg-[#2E7D32] text-white' : 'bg-[#FDFCF5] text-[#4B3621]/60'" class="py-2 px-1 rounded-lg">
+                  4. Delivered
+                </div>
+              </div>
+
+              <!-- Items & Rider Info -->
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs sm:text-sm">
+                <div class="space-y-1">
+                  @for (item of order.items; track $index) {
+                    <div>
+                      <span class="font-semibold">{{ item.quantity }}&times;</span> {{ item.region }}
+                      <span class="text-[#333333]/65">({{ item.packSize }} &bull; {{ item.roastLevel || item.coffeeForm }})</span>
+                    </div>
+                  }
+                </div>
+
+                <div class="flex flex-wrap items-center gap-3">
+                  @if (order.assignedRider) {
+                    <span class="px-3 py-1.5 rounded-lg bg-[#FDFCF5] border border-[#4B3621]/15 text-xs">
+                      Rider: <strong>{{ order.assignedRider.name }}</strong>
+                      @if (order.assignedRider.phone) { ({{ order.assignedRider.phone }}) }
+                    </span>
+                  }
+                  @if (order.customer.mapsUrl) {
+                    <a
+                      [href]="order.customer.mapsUrl"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="text-xs font-semibold text-[#2E7D32] underline">
+                      View Pinned Map &nearr;
+                    </a>
+                  }
+                </div>
+              </div>
+            </div>
+          }
+        </div>
+      }
+    }
+
+    <!-- TAB 2: PREVIOUS ORDERS -->
+    @if (activeTab() === 'history') {
+      @if (loadingOrders()) {
+        <div class="bg-white rounded-2xl border border-[#4B3621]/15 p-10 text-center text-sm text-[#333333]/70">
+          Loading order history...
+        </div>
+      } @else if (previousOrders().length === 0) {
+        <div class="bg-white rounded-2xl border border-[#4B3621]/15 p-10 text-center space-y-3">
+          <h2 class="font-serif text-xl text-[#4B3621]">No completed orders yet</h2>
+          <p class="text-xs sm:text-sm text-[#333333]/75">
+            Your delivered coffee orders will appear here for easy reordering.
+          </p>
+        </div>
+      } @else {
+        <div class="space-y-4">
+          @for (order of previousOrders(); track order._id) {
+            <div class="bg-white rounded-2xl border border-[#4B3621]/15 p-6 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div class="space-y-1.5">
+                <div class="flex items-center gap-2">
+                  <span class="font-mono text-xs font-bold text-[#4B3621]">{{ getOrderCode(order) }}</span>
+                  <span class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-bold uppercase">
+                    {{ order.status }}
+                  </span>
+                  <span class="text-xs text-[#333333]/60">{{ order.createdAt | date:'mediumDate' }}</span>
+                </div>
+
+                <div class="text-xs sm:text-sm text-[#333333]/85">
+                  @for (item of order.items; track $index; let last = $last) {
+                    <span>{{ item.quantity }}&times; {{ item.region }} ({{ item.packSize }}){{ last ? '' : ', ' }}</span>
+                  }
+                </div>
+              </div>
+
+              <div class="flex items-center justify-between sm:justify-end gap-4 shrink-0">
+                <div class="font-serif text-lg font-bold text-[#4B3621]">
+                  KES {{ order.totalAmount | number }}
+                </div>
+                <button
+                  type="button"
+                  appPreventDoubleClick
+                  (click)="reorderItems(order)"
+                  class="px-4 py-2 rounded-xl bg-[#2E7D32] hover:bg-[#256628] text-white text-xs font-semibold transition-colors cursor-pointer">
+                  Order Again
+                </button>
+              </div>
+            </div>
+          }
+        </div>
+      }
+    }
+
+    <!-- TAB 3: PROFILE DETAILS & EDIT -->
+    @if (activeTab() === 'profile') {
+      <div class="bg-white rounded-2xl border border-[#4B3621]/15 p-6 sm:p-8 shadow-2xs max-w-2xl">
+        <h2 class="font-serif text-xl sm:text-2xl text-[#4B3621] mb-1">Edit Profile Details</h2>
+        <p class="text-xs sm:text-sm text-[#333333]/70 mb-6">
+          Update your display name, delivery phone number, or account password.
+        </p>
+
+        @if (profileSuccess()) {
+          <div class="mb-4 p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs sm:text-sm">
+            {{ profileSuccess() }}
+          </div>
+        }
+        @if (profileError()) {
+          <div class="mb-4 p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs sm:text-sm">
+            {{ profileError() }}
+          </div>
+        }
+
+        <form (ngSubmit)="saveProfile()" class="space-y-4">
+          <div>
+            <label class="block text-xs font-semibold text-[#4B3621] mb-1">Full Name *</label>
+            <input
+              type="text"
+              name="fullName"
+              [(ngModel)]="profileForm.name"
+              required
+              class="w-full px-3.5 py-2.5 rounded-lg border border-[#4B3621]/20 text-sm"
+            />
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-[#4B3621] mb-1">Email Address</label>
+            <input
+              type="email"
+              [value]="auth.currentUser()?.email || ''"
+              disabled
+              class="w-full px-3.5 py-2.5 rounded-lg border border-[#4B3621]/15 bg-[#FDFCF5] text-sm text-[#333333]/65"
+            />
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-[#4B3621] mb-1">Phone Number (For Delivery Riders)</label>
+            <input
+              type="tel"
+              name="phone"
+              [(ngModel)]="profileForm.phone"
+              placeholder="e.g. +254712345678"
+              class="w-full px-3.5 py-2.5 rounded-lg border border-[#4B3621]/20 text-sm"
+            />
+          </div>
+
+          @if (auth.currentUser()?.authProvider === 'local' || !auth.currentUser()?.authProvider) {
+            <div class="pt-3 border-t border-[#4B3621]/10 space-y-3">
+              <div class="text-xs font-semibold text-[#4B3621]">Change Password (Optional)</div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs text-[#333333]/75 mb-1">Current Password</label>
+                  <input
+                    type="password"
+                    name="currentPassword"
+                    [(ngModel)]="profileForm.currentPassword"
+                    class="w-full px-3.5 py-2 rounded-lg border border-[#4B3621]/20 text-sm"
+                  />
+                </div>
+                <div>
+                  <label class="block text-xs text-[#333333]/75 mb-1">New Password</label>
+                  <input
+                    type="password"
+                    name="newPassword"
+                    [(ngModel)]="profileForm.newPassword"
+                    class="w-full px-3.5 py-2 rounded-lg border border-[#4B3621]/20 text-sm"
+                  />
+                </div>
+              </div>
+            </div>
+          }
+
+          <div class="pt-2">
+            <button
+              type="submit"
+              appPreventDoubleClick
+              [disabled]="savingProfile()"
+              class="px-6 py-3 rounded-xl bg-[#2E7D32] hover:bg-[#256628] disabled:opacity-60 text-white text-sm font-semibold transition-colors cursor-pointer">
+              {{ savingProfile() ? 'Saving Changes...' : 'Save Profile Changes' }}
+            </button>
+          </div>
+        </form>
+      </div>
+    }
+
+  </div>
+</section>

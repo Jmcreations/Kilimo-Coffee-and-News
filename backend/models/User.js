@@ -7,6 +7,8 @@ const userSchema = new mongoose.Schema(
     name: { type: String, required: true, trim: true },
     email: { type: String, required: true, unique: true, lowercase: true, trim: true },
     phone: { type: String, trim: true, default: '' },
+    county: { type: String, trim: true, default: 'Nairobi' },
+    deliveryLocation: { type: String, trim: true, default: '' },
     password: { type: String, default: '' },
     authProvider: {
       type: String,

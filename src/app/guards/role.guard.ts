@@ -19,8 +19,7 @@ export const roleGuard: CanActivateFn = (route) => {
 
   const allowedRoles = route.data?.['roles'] as UserRole[] | undefined;
   if (allowedRoles && allowedRoles.length > 0 && !authService.hasRole(...allowedRoles)) {
-    authService.redirectByRole();
-    return false;
+    return router.createUrlTree([authService.getPortalRoute()]);
   }
 
   return true;

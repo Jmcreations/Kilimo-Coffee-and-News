@@ -3,9 +3,9 @@ const router = express.Router();
 const mongoose = require('mongoose');
 const Order = require('../models/Order');
 const { verifyToken, authorizeRoles } = require('../middleware/auth');
-const { sendOrderStatusEmail } = require('../services/email');
+const { sendOrderStatusEmail } = require('../services/emailService');
 
-// POST /api/orders - Public customer coffee checkout
+// POST /api/orders - Public & authenticated customer coffee checkout
 router.post('/', async (req, res) => {
   try {
     const { items, customer, deliveryMethod, preferredDeliveryDate } = req.body;
@@ -56,7 +56,7 @@ router.post('/', async (req, res) => {
     const normalizedCustomer = {
       fullName: customer.fullName.trim(),
       phone: customer.phone.trim(),
-      email: (customer.email || '').trim(),
+      email: (customer.email || '').trim().toLowerCase(),
       county: customer.county.trim(),
       deliveryLocation: customer.deliveryLocation.trim(),
       notes: (customer.notes || '').trim(),
@@ -79,7 +79,6 @@ router.post('/', async (req, res) => {
     const orderNumber =
       savedOrder.orderNumber || `KLM-${savedOrder._id.toString().slice(-6).toUpperCase()}`;
 
-    // Send "Order Confirmed" email immediately (non-blocking)
     sendOrderStatusEmail(savedOrder, 'Confirmed');
 
     res.status(201).json({
@@ -93,7 +92,28 @@ router.post('/', async (req, res) => {
   }
 });
 
-// GET /api/orders - View orders (Delivery riders & Admins)
+// GET /api/orders/my-orders - Logged-in client's ongoing & past orders
+router.get('/my-orders', verifyToken, async (req, res) => {
+  try {
+    const email = (req.user.email || '').trim().toLowerCase();
+    if (!email) {
+      return res.status(200).json([]);
+    }
+
+    const escapedEmail = email.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const orders = await Order.find({
+      'customer.email': { $regex: new RegExp(`^${escapedEmail}$`, 'i') }
+    })
+      .populate('assignedRider', 'name phone')
+      .sort({ createdAt: -1 });
+
+    res.status(200).json(orders);
+  } catch (err) {
+    res.status(500).json({ message: 'Failed to fetch your orders.', error: err.message });
+  }
+});
+
+// GET /api/orders - View all orders (Delivery riders & Admins)
 router.get('/', verifyToken, authorizeRoles('delivery', 'admin'), async (req, res) => {
   try {
     const filter = {};
@@ -133,7 +153,6 @@ router.patch('/:id/status', verifyToken, authorizeRoles('delivery', 'admin'), as
       order.assignedRider = req.user.id;
     }
 
-    // Stamp deliveredAt so the 2-hour review cron knows when to follow up
     if (status === 'Delivered' && previousStatus !== 'Delivered') {
       order.deliveredAt = new Date();
       order.reviewEmailSent = false;
@@ -142,7 +161,6 @@ router.patch('/:id/status', verifyToken, authorizeRoles('delivery', 'admin'), as
     await order.save();
     const populated = await order.populate('assignedRider', 'name phone email');
 
-    // Notify the customer whenever the status advances
     if (status && status !== previousStatus) {
       sendOrderStatusEmail(populated, status);
     }

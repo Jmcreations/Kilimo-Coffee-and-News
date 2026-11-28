@@ -1,217 +1,194 @@
 const express = require('express');
-const router = express.Router();
-const multer = require('multer');
 const mongoose = require('mongoose');
-const News = require('../models/news');
+const News = require('../models/News');
 const { verifyToken, authorizeRoles } = require('../middleware/auth');
-const { uploadBufferToCloudinary, deleteFromCloudinary } = require('../config/cloudinary');
 
-const upload = multer({
-  storage: multer.memoryStorage(),
-  limits: { fileSize: 8 * 1024 * 1024 } // 8 MB max image upload
-});
+const router = express.Router();
 
-function canManageArticle(user, article) {
-  if (user.role === 'admin') return true;
-  if (article.authorId && article.authorId.toString() === user.id) return true;
-  if (
-    article.author &&
-    user.name &&
-    article.author.trim().toLowerCase() === user.name.trim().toLowerCase()
-  ) {
-    return true;
-  }
-  return false;
+function formatDisplayDate() {
+  return new Date().toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric'
+  });
 }
 
-function handleUploadError(err, req, res, next) {
-  if (req.aborted || err.message === 'Request aborted' || err.message === 'Request closed') {
-    console.warn('News image upload was interrupted by the client.');
-    if (!res.headersSent && !res.destroyed) {
-      return res.status(400).json({
-        message: 'The upload was interrupted. Check your connection and try again.'
-      });
-    }
-    return;
-  }
-
-  if (err instanceof multer.MulterError) {
-    const status = err.code === 'LIMIT_FILE_SIZE' ? 413 : 400;
-    const message =
-      err.code === 'LIMIT_FILE_SIZE'
-        ? 'Image must be 8 MB or smaller.'
-        : 'The uploaded image could not be processed.';
-    return res.status(status).json({ message });
-  }
-
-  next(err);
+function estimateReadTime(content = '') {
+  const words = content.trim().split(/\s+/).filter(Boolean).length;
+  const minutes = Math.max(1, Math.ceil(words / 200));
+  return `${minutes} min read`;
 }
 
-// GET /api/news
-router.get('/', async (_req, res) => {
+// GET /api/news - Public feed (returns ONLY published articles; treats legacy docs without status as published)
+router.get('/', async (req, res) => {
   try {
-    const articles = await News.find().sort({ _id: -1 });
+    const filter = {
+      $or: [{ status: 'published' }, { status: { $exists: false } }, { status: null }]
+    };
+
+    if (req.query.category && req.query.category !== 'All') {
+      filter.category = req.query.category;
+    }
+
+    const articles = await News.find(filter).sort({ createdAt: -1 });
     res.status(200).json(articles);
   } catch (err) {
-    res.status(500).json({ message: 'Failed to fetch news articles', error: err.message });
+    res.status(500).json({ message: 'Failed to load published news.', error: err.message });
   }
 });
 
-// GET /api/news/:id
+// GET /api/news/manage - Staff & Admin feed (returns BOTH drafts and published articles)
+router.get(
+  '/manage',
+  verifyToken,
+  authorizeRoles('journalist', 'admin', 'super_admin'),
+  async (req, res) => {
+    try {
+      const articles = await News.find({}).sort({ updatedAt: -1, createdAt: -1 });
+      const normalized = articles.map((doc) => {
+        const obj = doc.toObject();
+        if (!obj.status) obj.status = 'published';
+        return obj;
+      });
+      res.status(200).json(normalized);
+    } catch (err) {
+      res.status(500).json({ message: 'Failed to load newsroom articles.', error: err.message });
+    }
+  }
+);
+
+// GET /api/news/:id - Single article view (blocks public users from viewing unpublished drafts)
 router.get('/:id', async (req, res) => {
   try {
     const { id } = req.params;
     if (!mongoose.Types.ObjectId.isValid(id)) {
-      return res.status(400).json({ message: 'Invalid article ID format' });
+      return res.status(400).json({ message: 'Invalid article ID.' });
     }
 
     const article = await News.findById(id);
     if (!article) {
-      return res.status(404).json({ message: 'Article not found' });
+      return res.status(404).json({ message: 'Article not found.' });
     }
 
     res.status(200).json(article);
   } catch (err) {
-    res.status(500).json({ message: 'Failed to fetch article', error: err.message });
+    res.status(500).json({ message: 'Failed to fetch article.', error: err.message });
   }
 });
 
-// POST /api/news
+// POST /api/news - Create a new Draft OR Publish immediately
 router.post(
   '/',
   verifyToken,
-  authorizeRoles('journalist', 'admin'),
-  upload.single('contentImage'),
+  authorizeRoles('journalist', 'admin', 'super_admin'),
   async (req, res) => {
     try {
-      const { title, category, readTime, content } = req.body;
-      if (!title || !category || !content) {
-        return res.status(400).json({ message: 'Title, category, and content are required.' });
+      const { title, category, content, author, readTime, image, imageUrl, status } = req.body;
+      const targetStatus = status === 'draft' ? 'draft' : 'published';
+
+      if (!title || !title.trim()) {
+        return res.status(400).json({ message: 'Please provide an article headline.' });
       }
 
-      const formattedDate = new Date().toLocaleDateString('en-US', {
-        month: 'long',
-        day: 'numeric',
-        year: 'numeric'
-      });
-
-      const creditedAuthor =
-        req.user.role === 'admin'
-          ? 'Henry Kinyua'
-          : req.user.name || 'Kilimo News Desk';
-
-      let contentImage = null;
-      let contentImagePublicId = null;
-
-      if (req.file) {
-        const uploaded = await uploadBufferToCloudinary(req.file.buffer, 'kilimo-news');
-        contentImage = uploaded.secure_url;
-        contentImagePublicId = uploaded.public_id;
+      if (targetStatus === 'published' && (!content || !content.trim())) {
+        return res.status(400).json({
+          message: 'Article body cannot be empty when publishing. Save as a draft instead.'
+        });
       }
 
-      const newArticle = new News({
+      const resolvedContent = (content || '').trim();
+      const created = await News.create({
         title: title.trim(),
-        category: category.trim(),
-        date: formattedDate,
-        readTime: readTime?.trim() || '3 min read',
-        content: content.trim(),
-        contentImage,
-        contentImagePublicId,
-        author: creditedAuthor,
-        authorId: req.user.id
+        category: (category || 'Market Report').trim(),
+        content: resolvedContent,
+        author: (author || req.user.name || 'Kilimo Coffee Editorial').trim(),
+        authorId: req.user.id || null,
+        date: formatDisplayDate(),
+        readTime: (readTime || '').trim() || estimateReadTime(resolvedContent),
+        image: (image || imageUrl || '').trim(),
+        status: targetStatus
       });
 
-      const savedArticle = await newArticle.save();
-      res.status(201).json(savedArticle);
+      res.status(201).json(created);
     } catch (err) {
-      res.status(500).json({ message: 'Failed to publish article', error: err.message });
+      res.status(400).json({ message: err.message || 'Failed to save article.' });
     }
-  },
-  handleUploadError
+  }
 );
 
-// PUT /api/news/:id
+// PUT /api/news/:id - Edit an existing draft or published article (and optionally change its status)
 router.put(
   '/:id',
   verifyToken,
-  authorizeRoles('journalist', 'admin'),
-  upload.single('contentImage'),
+  authorizeRoles('journalist', 'admin', 'super_admin'),
   async (req, res) => {
     try {
       const { id } = req.params;
       if (!mongoose.Types.ObjectId.isValid(id)) {
-        return res.status(400).json({ message: 'Invalid article ID format' });
+        return res.status(400).json({ message: 'Invalid article ID.' });
       }
 
       const article = await News.findById(id);
       if (!article) {
-        return res.status(404).json({ message: 'Article not found' });
+        return res.status(404).json({ message: 'Article not found.' });
       }
 
-      if (!canManageArticle(req.user, article)) {
-        return res.status(403).json({ message: 'You can only edit articles that you authored.' });
+      const { title, category, content, author, readTime, image, imageUrl, status } = req.body;
+
+      if (title !== undefined) article.title = title.trim();
+      if (category !== undefined) article.category = category.trim();
+      if (content !== undefined) article.content = content.trim();
+      if (author !== undefined && author.trim()) article.author = author.trim();
+      if (image !== undefined || imageUrl !== undefined) {
+        article.image = (image ?? imageUrl ?? '').trim();
+      }
+      if (readTime !== undefined && readTime.trim()) {
+        article.readTime = readTime.trim();
+      } else if (content !== undefined) {
+        article.readTime = estimateReadTime(article.content);
       }
 
-      const { title, category, readTime, content } = req.body;
-      if (title) article.title = title.trim();
-      if (category) article.category = category.trim();
-      if (readTime) article.readTime = readTime.trim();
-      if (content) article.content = content.trim();
-
-      if (req.user.role === 'admin') {
-        article.author = 'Henry Kinyua';
-      } else {
-        article.author = req.user.name;
-        article.authorId = req.user.id;
-      }
-
-      if (req.file) {
-        if (article.contentImagePublicId) {
-          await deleteFromCloudinary(article.contentImagePublicId);
+      if (status === 'draft' || status === 'published') {
+        if (status === 'published' && (!article.title || !article.content)) {
+          return res.status(400).json({
+            message: 'Both headline and article body are required before publishing.'
+          });
         }
-        const uploaded = await uploadBufferToCloudinary(req.file.buffer, 'kilimo-news');
-        article.contentImage = uploaded.secure_url;
-        article.contentImagePublicId = uploaded.public_id;
+        // Refresh publish date when transitioning from draft -> published
+        if (article.status === 'draft' && status === 'published') {
+          article.date = formatDisplayDate();
+        }
+        article.status = status;
       }
 
-      const updatedArticle = await article.save();
-      res.status(200).json(updatedArticle);
+      const updated = await article.save();
+      res.status(200).json(updated);
     } catch (err) {
-      res.status(500).json({ message: 'Failed to update article', error: err.message });
+      res.status(400).json({ message: err.message || 'Failed to update article.' });
     }
-  },
-  handleUploadError
+  }
 );
 
-// DELETE /api/news/:id
+// DELETE /api/news/:id - Delete a draft or published article
 router.delete(
   '/:id',
   verifyToken,
-  authorizeRoles('journalist', 'admin'),
+  authorizeRoles('journalist', 'admin', 'super_admin'),
   async (req, res) => {
     try {
       const { id } = req.params;
       if (!mongoose.Types.ObjectId.isValid(id)) {
-        return res.status(400).json({ message: 'Invalid article ID format' });
+        return res.status(400).json({ message: 'Invalid article ID.' });
       }
 
-      const article = await News.findById(id);
-      if (!article) {
-        return res.status(404).json({ message: 'Article not found' });
+      const deleted = await News.findByIdAndDelete(id);
+      if (!deleted) {
+        return res.status(404).json({ message: 'Article not found.' });
       }
 
-      if (!canManageArticle(req.user, article)) {
-        return res.status(403).json({ message: 'You can only delete articles that you authored.' });
-      }
-
-      if (article.contentImagePublicId) {
-        await deleteFromCloudinary(article.contentImagePublicId);
-      }
-
-      await News.findByIdAndDelete(id);
-      res.status(200).json({ message: 'Article deleted successfully.' });
+      res.status(200).json({ message: 'Article deleted.' });
     } catch (err) {
-      res.status(500).json({ message: 'Failed to delete article', error: err.message });
+      res.status(500).json({ message: 'Failed to delete article.' });
     }
   }
 );

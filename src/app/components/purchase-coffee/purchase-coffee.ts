@@ -3,12 +3,15 @@ import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { HomeBrandBar } from '../home-brand-bar/home-brand-bar';
-import { CartItem, CartService, CoffeeRegion, RoastLevel } from '../../services/cart-service';
+import { CartItem, CartService, CoffeeForm, CoffeeRegion, RoastLevel } from '../../services/cart-service';
 import { AuthService } from '../../services/auth.service';
 import { ConfigService } from '../../services/config';
+import { PreventDoubleClickDirective } from '../../directives/prevent-double-click';
 import { environment } from '../../../environments/environment';
 
 declare const google: any;
+
+const CHECKOUT_DRAFT_KEY = 'kilimo_checkout_draft';
 
 export interface CoffeeProduct {
   id: string;
@@ -29,7 +32,7 @@ export interface CoffeeProduct {
 @Component({
   selector: 'app-purchase-coffee',
   standalone: true,
-  imports: [CommonModule, FormsModule, HomeBrandBar],
+  imports: [CommonModule, FormsModule, HomeBrandBar, PreventDoubleClickDirective],
   templateUrl: './purchase-coffee.html'
 })
 export class PurchaseCoffee implements OnInit {
@@ -56,6 +59,7 @@ export class PurchaseCoffee implements OnInit {
   orderSuccessNumber = signal<string | null>(null);
   orderError = signal<string>('');
   mapsReady = signal<boolean>(false);
+  draftSavedAt = signal<string>('');
 
   counties = [
     'Nairobi',
@@ -161,10 +165,9 @@ export class PurchaseCoffee implements OnInit {
   });
 
   subtotal = computed(() =>
-    this.cart.items().reduce((sum: number, item) => sum + item.unitPrice * item.quantity, 0)
+    this.cart.items().reduce((sum, item) => sum + item.unitPrice * item.quantity, 0)
   );
 
-  // Flat-rate delivery fees (no free delivery)
   deliveryFee = computed(() => {
     if (this.cart.items().length === 0) return 0;
     return this.deliveryForm.deliveryMethod === 'Doorstep Delivery' ? 350 : 150;
@@ -182,11 +185,51 @@ export class PurchaseCoffee implements OnInit {
     this.selectedSizes.set(defaultsSizes);
     this.selectedGrinds.set(defaultsGrinds);
 
+    // Restore any unfinished checkout progress saved before navigating away
+    this.restoreCheckoutDraft();
+
     const user = this.auth.currentUser();
     if (user) {
-      this.deliveryForm.fullName = user.name || '';
-      this.deliveryForm.email = user.email || '';
+      if (!this.deliveryForm.fullName) this.deliveryForm.fullName = user.name || '';
+      if (!this.deliveryForm.email) this.deliveryForm.email = user.email || '';
+      if (!this.deliveryForm.phone && user.phone) this.deliveryForm.phone = user.phone;
     }
+  }
+
+  saveCheckoutDraft(): void {
+    if (!isPlatformBrowser(this.platformId)) return;
+    try {
+      localStorage.setItem(
+        CHECKOUT_DRAFT_KEY,
+        JSON.stringify({
+          deliveryForm: this.deliveryForm,
+          step: this.checkoutStep()
+        })
+      );
+      this.draftSavedAt.set('Progress saved');
+    } catch {}
+  }
+
+  private restoreCheckoutDraft(): void {
+    if (!isPlatformBrowser(this.platformId)) return;
+    try {
+      const raw = localStorage.getItem(CHECKOUT_DRAFT_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      if (parsed.deliveryForm) {
+        this.deliveryForm = { ...this.deliveryForm, ...parsed.deliveryForm };
+      }
+      if (parsed.step && ['cart', 'delivery', 'confirm'].includes(parsed.step)) {
+        this.checkoutStep.set(parsed.step);
+      }
+      this.draftSavedAt.set('Restored saved progress');
+    } catch {}
+  }
+
+  private clearCheckoutDraft(): void {
+    if (!isPlatformBrowser(this.platformId)) return;
+    localStorage.removeItem(CHECKOUT_DRAFT_KEY);
+    this.draftSavedAt.set('');
   }
 
   getSize(productId: string): '250g' | '500g' | '1kg' {
@@ -209,8 +252,8 @@ export class PurchaseCoffee implements OnInit {
     return product.prices[this.getSize(product.id)];
   }
 
-  private toCoffeeRegion(productRegion: string): CoffeeRegion {
-    const region = productRegion.toLowerCase();
+  private getCoffeeRegion(product: CoffeeProduct): CoffeeRegion {
+    const region = product.region.toLowerCase();
     if (region.includes('kirinyaga')) return 'Kirinyaga';
     if (region.includes('nyeri')) return 'Nyeri';
     if (region.includes('murang')) return 'Muranga';
@@ -221,12 +264,12 @@ export class PurchaseCoffee implements OnInit {
   }
 
   getCartItemName(item: CartItem): string {
-    return `${item.region} Coffee`;
+    return item.productName || `${item.region} Coffee`;
   }
 
   getCartItemPreparation(item: CartItem): string {
-    if (item.roastLevel === null) return 'Unroasted Green Beans';
-    return item.coffeeForm === 'Ground Coffee' ? 'Ground Coffee' : 'Whole Bean';
+    if (item.coffeeForm === 'Green Beans') return 'Unroasted Green Beans';
+    return item.grindPreference || item.coffeeForm;
   }
 
   addToCart(product: CoffeeProduct): void {
@@ -234,18 +277,27 @@ export class PurchaseCoffee implements OnInit {
     const grind = this.getGrind(product.id);
     const unitPrice = product.prices[size];
     const cartAny = this.cart as any;
-    const isGreen = product.roastLevel === 'Green (Unroasted)';
-    const roastLevel: RoastLevel =
-      isGreen ? null : product.roastLevel === 'Medium-Dark' ? 'Dark Roast' : 'Medium Roast';
-    const coffeeForm = !isGreen && grind !== 'Whole Bean' ? 'Ground Coffee' : 'Roasted Beans';
+    const isGreenBeans = product.roastLevel === 'Green (Unroasted)';
+    const coffeeForm: CoffeeForm = isGreenBeans
+      ? 'Green Beans'
+      : grind === 'Whole Bean'
+        ? 'Roasted Beans'
+        : 'Ground Coffee';
+    const roastLevel: RoastLevel = isGreenBeans
+      ? null
+      : product.roastLevel === 'Medium-Dark'
+        ? 'Dark Roast'
+        : 'Medium Roast';
 
     const payload = {
-      region: this.toCoffeeRegion(product.region),
+      region: this.getCoffeeRegion(product),
       coffeeForm,
       roastLevel,
       packSize: size,
       unitPrice,
       image: product.image,
+      productName: product.name,
+      grindPreference: isGreenBeans ? 'Unroasted Green Beans' : grind,
       quantity: 1
     };
 
@@ -255,6 +307,7 @@ export class PurchaseCoffee implements OnInit {
       cartAny.addToCart(payload);
     }
 
+    this.saveCheckoutDraft();
     this.addedFeedbackId.set(product.id);
     setTimeout(() => {
       if (this.addedFeedbackId() === product.id) {
@@ -275,6 +328,7 @@ export class PurchaseCoffee implements OnInit {
     } else if (typeof cartAny.changeQuantity === 'function') {
       cartAny.changeQuantity(item.key, delta);
     }
+    this.saveCheckoutDraft();
   }
 
   removeCartItem(item: CartItem): void {
@@ -284,22 +338,25 @@ export class PurchaseCoffee implements OnInit {
     } else if (typeof cartAny.removeFromCart === 'function') {
       cartAny.removeFromCart(item.key);
     }
+    this.saveCheckoutDraft();
   }
 
-  openCartDrawer(step: 'cart' | 'delivery' | 'confirm' = 'cart'): void {
+  openCartDrawer(step?: 'cart' | 'delivery' | 'confirm'): void {
     this.orderError.set('');
     this.orderSuccessNumber.set(null);
     this.drawerOpen.set(true);
-    this.goToStep(step);
+    this.goToStep(step || this.checkoutStep());
   }
 
   closeCartDrawer(): void {
+    this.saveCheckoutDraft();
     this.drawerOpen.set(false);
   }
 
   goToStep(step: 'cart' | 'delivery' | 'confirm'): void {
     this.orderError.set('');
     this.checkoutStep.set(step);
+    this.saveCheckoutDraft();
     if (step === 'delivery') {
       this.initDeliveryMap();
     }
@@ -344,9 +401,9 @@ export class PurchaseCoffee implements OnInit {
         if (formattedAddress) {
           this.deliveryForm.deliveryLocation = formattedAddress;
         }
+        this.saveCheckoutDraft();
       };
 
-      // Places Autocomplete restricted to Kenya
       if (google.maps.places) {
         const autocomplete = new google.maps.places.Autocomplete(inputEl, {
           componentRestrictions: { country: 'ke' },
@@ -365,7 +422,6 @@ export class PurchaseCoffee implements OnInit {
         });
       }
 
-      // Dragging the red pin updates coordinates & reverse-geocodes the street name
       marker.addListener('dragend', () => {
         const pos = marker.getPosition();
         const lat = pos.lat();
@@ -393,11 +449,12 @@ export class PurchaseCoffee implements OnInit {
       this.deliveryForm.mapsUrl = `https://www.google.com/maps?q=${this.deliveryForm.latitude},${this.deliveryForm.longitude}`;
     }
 
-    this.checkoutStep.set('confirm');
+    this.goToStep('confirm');
   }
 
   submitOrder(): void {
-    if (this.cart.items().length === 0) return;
+    // Hard double-click & duplicate submission lock
+    if (this.submittingOrder() || this.cart.items().length === 0) return;
 
     this.submittingOrder.set(true);
     this.orderError.set('');
@@ -425,6 +482,7 @@ export class PurchaseCoffee implements OnInit {
       next: (res) => {
         this.submittingOrder.set(false);
         this.orderSuccessNumber.set(res.order?.orderNumber || res.orderNumber || 'KLM-ORDER');
+        this.clearCheckoutDraft();
         const cartAny = this.cart as any;
         if (typeof cartAny.clearCart === 'function') {
           cartAny.clearCart();

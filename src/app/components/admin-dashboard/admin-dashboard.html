@@ -1,134 +1,145 @@
 <app-staff-nav></app-staff-nav>
 
 <section class="min-h-screen bg-[#FDFCF5] py-8 sm:py-12 px-4 sm:px-6 lg:px-8">
-  <div class="max-w-7xl mx-auto">
+  <div class="max-w-7xl mx-auto space-y-8">
 
-    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
+    <!-- Header & Tab Switcher -->
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
       <div>
         <h1 class="font-serif text-2xl sm:text-3xl text-[#4B3621]">Admin Control Panel</h1>
         <p class="text-xs sm:text-sm text-[#333333]/75 mt-1">
-          Manage Journalist &amp; Delivery staff accounts and edit or remove published articles
+          Manage staff accounts, roles, NCE auction pricing, drafts, and published articles
         </p>
       </div>
 
-      <!-- NCE SALE TICKER MANAGER -->
-      <div class="bg-white rounded-2xl border border-[#4B3621]/15 shadow-xs p-6 sm:p-8">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-5 pb-4 border-b border-[#4B3621]/10">
-          <div>
-            <span class="text-xs font-bold uppercase tracking-wider text-[#2E7D32]">
-              Active: SALE {{ tickerService.ticker().latestSaleNumber }}
-            </span>
-            <h2 class="font-serif text-xl sm:text-2xl text-[#4B3621]">
-              Update Nairobi Coffee Exchange (NCE) Sale Ticker
-            </h2>
-            <p class="text-xs sm:text-sm text-[#333333]/75 mt-0.5">
-              Enter prices (USD / 50kg bag) only for grades traded in this auction. Leave untraded grades blank to carry over their previous price.
-            </p>
-          </div>
-        </div>
-
-        @if (saleMessage()) {
-          <div class="mb-4 p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs sm:text-sm">
-            {{ saleMessage() }}
-          </div>
-        }
-
-        @if (saleError()) {
-          <div class="mb-4 p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs sm:text-sm">
-            {{ saleError() }}
-          </div>
-        }
-
-        <form (ngSubmit)="submitNceSaleUpdate()" class="space-y-5">
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label class="block text-xs font-semibold text-[#4B3621] mb-1">Sale Number *</label>
-              <input
-                type="number"
-                min="1"
-                name="saleNumber"
-                [ngModel]="saleNumberInput()"
-                (ngModelChange)="saleNumberInput.set($event)"
-                required
-                class="w-full px-3.5 py-2.5 rounded-lg border border-[#4B3621]/20 text-sm"
-              />
-            </div>
-
-            <div>
-              <label class="block text-xs font-semibold text-[#4B3621] mb-1">Auction Date (Optional)</label>
-              <input
-                type="text"
-                name="saleDate"
-                [ngModel]="saleDateInput()"
-                (ngModelChange)="saleDateInput.set($event)"
-                placeholder="e.g. Nov 24, 2026"
-                class="w-full px-3.5 py-2.5 rounded-lg border border-[#4B3621]/20 text-sm"
-              />
-            </div>
-          </div>
-
-          <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-            @for (g of tickerService.ticker().grades; track g.grade) {
-              <div class="p-3 rounded-xl bg-[#FDFCF5] border border-[#4B3621]/15">
-                <div class="flex items-center justify-between text-xs font-bold text-[#4B3621] mb-1">
-                  <span>Grade {{ g.grade }}</span>
-                  <span class="text-[10px] font-normal text-[#333333]/65">S{{ g.lastSaleNumber }}</span>
-                </div>
-                <input
-                  type="number"
-                  step="0.01"
-                  [name]="'grade_' + g.grade"
-                  [(ngModel)]="gradePriceInputs[g.grade]"
-                  [placeholder]="g.price.toFixed(2)"
-                  class="w-full px-2.5 py-1.5 rounded-lg border border-[#4B3621]/20 bg-white text-sm font-mono"
-                />
-                <div class="text-[11px] text-[#333333]/60 mt-1">
-                  Current: ${{ g.price | number:'1.2-2' }}
-                </div>
-              </div>
-            }
-          </div>
-
-          <button
-            type="submit"
-            [disabled]="savingSale()"
-            class="btn-feedback px-6 py-3 rounded-xl bg-[#2E7D32] hover:bg-[#256628] disabled:opacity-60 text-white font-semibold text-sm">
-            {{ savingSale() ? 'Updating Ticker...' : 'Publish Sale ' + saleNumberInput() + ' to Ticker' }}
-          </button>
-        </form>
-      </div>
-
       <!-- Tab Switcher -->
-      <div class="inline-flex rounded-xl bg-white p-1 border border-[#4B3621]/15 self-start">
+      <div class="inline-flex flex-wrap rounded-xl bg-white p-1 border border-[#4B3621]/15 self-start">
         <button
           type="button"
           (click)="activeTab.set('users')"
           [class]="activeTab() === 'users' ? 'bg-[#4B3621] text-white' : 'text-[#4B3621] hover:bg-[#FDFCF5]'"
           class="px-4 py-2 rounded-lg text-xs sm:text-sm font-medium transition-colors cursor-pointer">
-          Staff Accounts ({{ users().length }})
+          Accounts &amp; Roles ({{ users().length }})
         </button>
         <button
           type="button"
           (click)="activeTab.set('news')"
           [class]="activeTab() === 'news' ? 'bg-[#4B3621] text-white' : 'text-[#4B3621] hover:bg-[#FDFCF5]'"
           class="px-4 py-2 rounded-lg text-xs sm:text-sm font-medium transition-colors cursor-pointer">
-          News Posts ({{ articles().length }})
+          News &amp; Drafts ({{ articles().length }})
         </button>
+        @if (auth.isSuperAdmin()) {
+          <button
+            type="button"
+            (click)="activeTab.set('roles')"
+            [class]="activeTab() === 'roles' ? 'bg-[#4B3621] text-white' : 'text-[#4B3621] hover:bg-[#FDFCF5]'"
+            class="px-4 py-2 rounded-lg text-xs sm:text-sm font-medium transition-colors cursor-pointer">
+            Role Definitions ({{ availableRoles().length }})
+          </button>
+        }
       </div>
     </div>
 
+    <!-- NCE SALE TICKER MANAGER -->
+    <div class="bg-white rounded-2xl border border-[#4B3621]/15 shadow-xs p-6 sm:p-8">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-5 pb-4 border-b border-[#4B3621]/10">
+        <div>
+          <span class="text-xs font-bold uppercase tracking-wider text-[#2E7D32]">
+            Active: SALE {{ tickerService.ticker().latestSaleNumber }}
+          </span>
+          <h2 class="font-serif text-xl sm:text-2xl text-[#4B3621]">
+            Update Nairobi Coffee Exchange (NCE) Sale Ticker
+          </h2>
+          <p class="text-xs sm:text-sm text-[#333333]/75 mt-0.5">
+            Enter prices (USD / 50kg bag) only for grades traded in this auction. Leave untraded grades blank to carry over their previous price.
+          </p>
+        </div>
+      </div>
+
+      @if (saleMessage()) {
+        <div class="mb-4 p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs sm:text-sm">
+          {{ saleMessage() }}
+        </div>
+      }
+
+      @if (saleError()) {
+        <div class="mb-4 p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs sm:text-sm">
+          {{ saleError() }}
+        </div>
+      }
+
+      <form (ngSubmit)="submitNceSaleUpdate()" class="space-y-5">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-[#4B3621] mb-1">Sale Number *</label>
+            <input
+              type="number"
+              min="1"
+              name="saleNumber"
+              [ngModel]="saleNumberInput()"
+              (ngModelChange)="saleNumberInput.set($event)"
+              required
+              class="w-full px-3.5 py-2.5 rounded-lg border border-[#4B3621]/20 text-sm"
+            />
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-[#4B3621] mb-1">Auction Date (Optional)</label>
+            <input
+              type="text"
+              name="saleDate"
+              [ngModel]="saleDateInput()"
+              (ngModelChange)="saleDateInput.set($event)"
+              placeholder="e.g. Nov 24, 2026"
+              class="w-full px-3.5 py-2.5 rounded-lg border border-[#4B3621]/20 text-sm"
+            />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+          @for (g of tickerService.ticker().grades; track g.grade) {
+            <div class="p-3 rounded-xl bg-[#FDFCF5] border border-[#4B3621]/15">
+              <div class="flex items-center justify-between text-xs font-bold text-[#4B3621] mb-1">
+                <span>Grade {{ g.grade }}</span>
+                <span class="text-[10px] font-normal text-[#333333]/65">S{{ g.lastSaleNumber }}</span>
+              </div>
+              <input
+                type="number"
+                step="0.01"
+                [name]="'grade_' + g.grade"
+                [(ngModel)]="gradePriceInputs[g.grade]"
+                [placeholder]="g.price.toFixed(2)"
+                class="w-full px-2.5 py-1.5 rounded-lg border border-[#4B3621]/20 bg-white text-sm font-mono"
+              />
+              <div class="text-[11px] text-[#333333]/60 mt-1">
+                Current: ${{ g.price | number:'1.2-2' }}
+              </div>
+            </div>
+          }
+        </div>
+
+        <button
+          type="submit"
+          appPreventDoubleClick
+          [disabled]="savingSale()"
+          class="btn-feedback px-6 py-3 rounded-xl bg-[#2E7D32] hover:bg-[#256628] disabled:opacity-60 text-white font-semibold text-sm">
+          {{ savingSale() ? 'Updating Ticker...' : 'Publish Sale ' + saleNumberInput() + ' to Ticker' }}
+        </button>
+      </form>
+    </div>
+
     @if (feedbackMsg()) {
-      <div class="mb-6 p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm">
+      <div class="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm">
         {{ feedbackMsg() }}
       </div>
     }
     @if (errorMsg()) {
-      <div class="mb-6 p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm">
+      <div class="p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm">
         {{ errorMsg() }}
       </div>
     }
 
-    <!-- TAB 1: STAFF ACCOUNTS -->
+    <!-- TAB 1: STAFF ACCOUNTS & ROLES -->
     @if (activeTab() === 'users') {
       <div class="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start">
 
@@ -159,12 +170,18 @@
 
             <div>
               <label class="block text-xs font-semibold text-[#4B3621] mb-1">Role *</label>
-              <select name="role" [(ngModel)]="userForm.role"
-                class="w-full px-3.5 py-2 rounded-lg border border-[#4B3621]/20 text-sm bg-white">
-                <option value="journalist">Journalist (Can post news)</option>
-                <option value="delivery">Delivery Rider (Can manage deliveries)</option>
-                <option value="admin">Admin (Full privileges)</option>
-              </select>
+              @if (userForm.role === 'super_admin') {
+                <div class="px-3.5 py-2 rounded-lg border border-[#4B3621]/20 bg-[#FDFCF5] text-sm font-semibold text-[#4B3621]">
+                  Super Admin
+                </div>
+              } @else {
+                <select name="role" [(ngModel)]="userForm.role"
+                  class="w-full px-3.5 py-2 rounded-lg border border-[#4B3621]/20 text-sm bg-white">
+                  @for (r of availableRoles(); track r.key) {
+                    <option [value]="r.key">{{ r.label }}</option>
+                  }
+                </select>
+              }
             </div>
 
             <div>
@@ -176,9 +193,12 @@
             </div>
 
             <div class="flex gap-2 pt-2">
-              <button type="submit"
-                class="btn-feedback flex-1 py-2.5 rounded-lg bg-[#2E7D32] hover:bg-[#256628] text-white text-sm font-medium">
-                {{ editingUserId() ? 'Save Changes' : 'Add User' }}
+              <button
+                type="submit"
+                appPreventDoubleClick
+                [disabled]="savingUser()"
+                class="btn-feedback flex-1 py-2.5 rounded-lg bg-[#2E7D32] hover:bg-[#256628] disabled:opacity-60 text-white text-sm font-medium">
+                {{ savingUser() ? 'Saving...' : (editingUserId() ? 'Save Changes' : 'Add User') }}
               </button>
               @if (editingUserId()) {
                 <button type="button" (click)="resetUserForm()"
@@ -203,12 +223,18 @@
                 </tr>
               </thead>
               <tbody class="divide-y divide-[#4B3621]/10">
-                @for (user of users(); track user.id) {
+                @for (user of users(); track (user.id || user._id)) {
                   <tr class="hover:bg-[#FDFCF5]/70">
                     <td class="py-3.5 px-4 font-medium text-[#4B3621]">{{ user.name }}</td>
                     <td class="py-3.5 px-4">
-                      <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold uppercase bg-[#2E7D32]/10 text-[#2E7D32]">
-                        {{ user.role }}
+                      <span
+                        [class]="user.role === 'super_admin'
+                          ? 'bg-[#4B3621] text-white'
+                          : user.role === 'admin'
+                            ? 'bg-amber-100 text-amber-900'
+                            : 'bg-[#2E7D32]/10 text-[#2E7D32]'"
+                        class="px-2.5 py-0.5 rounded-full text-xs font-semibold uppercase">
+                        {{ user.role === 'super_admin' ? 'Super Admin' : user.role }}
                       </span>
                     </td>
                     <td class="py-3.5 px-4 text-xs text-[#333333]/80">
@@ -220,10 +246,12 @@
                         class="text-xs font-medium text-blue-700 hover:underline cursor-pointer">
                         Edit
                       </button>
-                      <button type="button" (click)="deleteUser(user)"
-                        class="text-xs font-medium text-red-600 hover:underline cursor-pointer">
-                        Delete
-                      </button>
+                      @if (user.role !== 'super_admin') {
+                        <button type="button" (click)="deleteUser(user)"
+                          class="text-xs font-medium text-red-600 hover:underline cursor-pointer">
+                          Delete
+                        </button>
+                      }
                     </td>
                   </tr>
                 }
@@ -235,21 +263,45 @@
       </div>
     }
 
-    <!-- TAB 2: NEWS ARTICLES MANAGEMENT -->
+    <!-- TAB 2: NEWS ARTICLES & DRAFTS MANAGEMENT -->
     @if (activeTab() === 'news') {
       <div class="space-y-6">
-        <div class="flex justify-end">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="inline-flex rounded-xl bg-white p-1 border border-[#4B3621]/15 self-start">
+            <button
+              type="button"
+              (click)="newsStatusFilter.set('all')"
+              [class]="newsStatusFilter() === 'all' ? 'bg-[#4B3621] text-white' : 'text-[#4B3621]'"
+              class="px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer">
+              All ({{ articles().length }})
+            </button>
+            <button
+              type="button"
+              (click)="newsStatusFilter.set('draft')"
+              [class]="newsStatusFilter() === 'draft' ? 'bg-amber-700 text-white' : 'text-[#4B3621]'"
+              class="px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer">
+              Drafts ({{ draftCount() }})
+            </button>
+            <button
+              type="button"
+              (click)="newsStatusFilter.set('published')"
+              [class]="newsStatusFilter() === 'published' ? 'bg-[#2E7D32] text-white' : 'text-[#4B3621]'"
+              class="px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer">
+              Published ({{ publishedCount() }})
+            </button>
+          </div>
+
           <a routerLink="/post-news"
-            class="btn-feedback inline-flex items-center px-4 py-2.5 rounded-lg bg-[#2E7D32] text-white text-xs sm:text-sm font-medium">
-            + Publish New Article
+            class="btn-feedback inline-flex items-center px-4 py-2.5 rounded-lg bg-[#2E7D32] text-white text-xs sm:text-sm font-medium self-start sm:self-auto">
+            + Open Newsroom Composer
           </a>
         </div>
 
-        <!-- Inline Edit Panel when editing an article -->
+        <!-- Inline Edit Panel when editing an article or draft -->
         @if (editingArticleId()) {
           <div class="bg-white rounded-2xl border-2 border-[#2E7D32]/40 p-6 shadow-sm">
-            <h2 class="font-serif text-xl text-[#4B3621] mb-4">Edit News Article</h2>
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-4">
+            <h2 class="font-serif text-xl text-[#4B3621] mb-4">Edit Article / Draft</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-4 gap-4 mb-4">
               <div class="sm:col-span-2">
                 <label class="block text-xs font-semibold text-[#4B3621] mb-1">Headline</label>
                 <input type="text" [(ngModel)]="articleForm.title"
@@ -265,6 +317,14 @@
                   <option value="Trade Policies">Trade Policies</option>
                 </select>
               </div>
+              <div>
+                <label class="block text-xs font-semibold text-[#4B3621] mb-1">Visibility Status</label>
+                <select [(ngModel)]="articleForm.status"
+                  class="w-full px-3.5 py-2 rounded-lg border border-[#4B3621]/20 text-sm bg-white">
+                  <option value="draft">Draft (Unpublished)</option>
+                  <option value="published">Published (Live)</option>
+                </select>
+              </div>
             </div>
 
             <div class="mb-4">
@@ -274,9 +334,13 @@
             </div>
 
             <div class="flex gap-3">
-              <button type="button" (click)="saveArticleEdit()"
+              <button
+                type="button"
+                appPreventDoubleClick
+                [disabled]="savingArticle()"
+                (click)="saveArticleEdit()"
                 class="btn-feedback px-5 py-2.5 rounded-lg bg-[#2E7D32] text-white text-sm font-medium">
-                Save Article Updates
+                {{ savingArticle() ? 'Saving...' : 'Save Updates' }}
               </button>
               <button type="button" (click)="cancelEditArticle()"
                 class="px-4 py-2.5 rounded-lg border border-[#4B3621]/20 text-sm text-[#4B3621]">
@@ -286,12 +350,13 @@
           </div>
         }
 
-        <!-- Articles Table -->
+        <!-- Articles & Drafts Table -->
         <div class="bg-white rounded-2xl border border-[#4B3621]/15 overflow-hidden shadow-2xs">
           <div class="overflow-x-auto">
             <table class="w-full text-left border-collapse text-sm">
               <thead class="bg-[#FDFCF5] border-b border-[#4B3621]/10 text-xs uppercase text-[#4B3621]">
                 <tr>
+                  <th class="py-3.5 px-4">Status</th>
                   <th class="py-3.5 px-4">Headline</th>
                   <th class="py-3.5 px-4">Category</th>
                   <th class="py-3.5 px-4">Author &amp; Date</th>
@@ -299,14 +364,34 @@
                 </tr>
               </thead>
               <tbody class="divide-y divide-[#4B3621]/10">
-                @for (article of articles(); track article._id) {
+                @for (article of filteredArticles(); track article._id) {
                   <tr class="hover:bg-[#FDFCF5]/70">
+                    <td class="py-3.5 px-4 whitespace-nowrap">
+                      @if (article.status === 'draft') {
+                        <span class="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[11px] font-bold uppercase">
+                          Draft
+                        </span>
+                      } @else {
+                        <span class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-900 text-[11px] font-bold uppercase">
+                          Published
+                        </span>
+                      }
+                    </td>
                     <td class="py-3.5 px-4 font-medium text-[#4B3621] max-w-md">{{ article.title }}</td>
                     <td class="py-3.5 px-4 text-xs">{{ article.category }}</td>
                     <td class="py-3.5 px-4 text-xs text-[#333333]/75">
                       {{ article.author }} &bull; {{ article.date }}
                     </td>
                     <td class="py-3.5 px-4 text-right space-x-3 whitespace-nowrap">
+                      @if (article.status === 'draft') {
+                        <button
+                          type="button"
+                          appPreventDoubleClick
+                          (click)="publishDraft(article)"
+                          class="text-xs font-semibold text-[#2E7D32] hover:underline cursor-pointer">
+                          Publish
+                        </button>
+                      }
                       <button type="button" (click)="startEditArticle(article)"
                         class="text-xs font-medium text-blue-700 hover:underline cursor-pointer">
                         Edit
@@ -315,6 +400,100 @@
                         class="text-xs font-medium text-red-600 hover:underline cursor-pointer">
                         Delete
                       </button>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    }
+
+    <!-- TAB 3: ROLE DEFINITIONS (EXCLUSIVE TO SUPER ADMIN) -->
+    @if (activeTab() === 'roles' && auth.isSuperAdmin()) {
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start">
+        <div class="bg-white rounded-2xl border border-[#4B3621]/15 p-6 shadow-2xs">
+          <h2 class="font-serif text-xl text-[#4B3621] mb-2">Define Custom Role</h2>
+          <p class="text-xs text-[#333333]/70 mb-4">
+            Create new organizational roles that admins can assign to staff members.
+          </p>
+
+          <form (ngSubmit)="createCustomRole()" class="space-y-4">
+            <div>
+              <label class="block text-xs font-semibold text-[#4B3621] mb-1">Role Name *</label>
+              <input
+                type="text"
+                name="roleLabel"
+                [(ngModel)]="newRoleForm.label"
+                placeholder="e.g. Roastery Supervisor"
+                required
+                class="w-full px-3.5 py-2 rounded-lg border border-[#4B3621]/20 text-sm"
+              />
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-[#4B3621] mb-1">Primary Workspace</label>
+              <select
+                name="portalAccess"
+                [(ngModel)]="newRoleForm.portalAccess"
+                class="w-full px-3.5 py-2 rounded-lg border border-[#4B3621]/20 text-sm bg-white">
+                <option value="news">Newsroom (/post-news)</option>
+                <option value="delivery">Dispatch &amp; Delivery (/delivery-orders)</option>
+                <option value="admin">Operations Console (/admin)</option>
+                <option value="store">Storefront (/purchase-coffee)</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-[#4B3621] mb-1">Description</label>
+              <input
+                type="text"
+                name="roleDescription"
+                [(ngModel)]="newRoleForm.description"
+                placeholder="Brief summary of responsibilities"
+                class="w-full px-3.5 py-2 rounded-lg border border-[#4B3621]/20 text-sm"
+              />
+            </div>
+
+            <button
+              type="submit"
+              appPreventDoubleClick
+              [disabled]="savingRole()"
+              class="btn-feedback w-full py-2.5 rounded-lg bg-[#2E7D32] hover:bg-[#256628] disabled:opacity-60 text-white text-sm font-medium">
+              {{ savingRole() ? 'Saving Role...' : 'Create Role' }}
+            </button>
+          </form>
+        </div>
+
+        <div class="lg:col-span-2 bg-white rounded-2xl border border-[#4B3621]/15 overflow-hidden shadow-2xs">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-sm">
+              <thead class="bg-[#FDFCF5] border-b border-[#4B3621]/10 text-xs uppercase text-[#4B3621]">
+                <tr>
+                  <th class="py-3.5 px-4">Role</th>
+                  <th class="py-3.5 px-4">Key</th>
+                  <th class="py-3.5 px-4">Description</th>
+                  <th class="py-3.5 px-4 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-[#4B3621]/10">
+                @for (role of availableRoles(); track role.key) {
+                  <tr class="hover:bg-[#FDFCF5]/70">
+                    <td class="py-3.5 px-4 font-medium text-[#4B3621]">{{ role.label }}</td>
+                    <td class="py-3.5 px-4 font-mono text-xs text-[#333333]/75">{{ role.key }}</td>
+                    <td class="py-3.5 px-4 text-xs text-[#333333]/80">{{ role.description || '—' }}</td>
+                    <td class="py-3.5 px-4 text-right whitespace-nowrap">
+                      @if (role.isBuiltIn) {
+                        <span class="text-[11px] text-[#333333]/50">System Role</span>
+                      } @else {
+                        <button
+                          type="button"
+                          (click)="deleteCustomRole(role)"
+                          class="text-xs font-medium text-red-600 hover:underline cursor-pointer">
+                          Delete
+                        </button>
+                      }
                     </td>
                   </tr>
                 }

@@ -12,7 +12,7 @@ export type CoffeeRegion =
   | 'Nandi'
   | 'Machakos';
 
-export type CoffeeForm = 'Roasted Beans' | 'Ground Coffee';
+export type CoffeeForm = 'Roasted Beans' | 'Ground Coffee' | 'Green Beans';
 export type RoastLevel = 'Medium Roast' | 'Dark Roast' | null;
 export type PackSize = '250g' | '500g' | '1kg';
 
@@ -25,6 +25,8 @@ export interface CartItem {
   quantity: number;
   unitPrice: number;
   image: string;
+  productName?: string;
+  grindPreference?: string;
 }
 
 export interface OrderPayload {
@@ -91,7 +93,7 @@ export class CartService {
     const normalizedRoast: RoastLevel =
       entry.coffeeForm === 'Roasted Beans' ? entry.roastLevel || 'Medium Roast' : null;
 
-    const key = `${entry.region}::${entry.coffeeForm}::${normalizedRoast ?? 'none'}::${entry.packSize}`;
+    const key = `${entry.productName || entry.region}::${entry.coffeeForm}::${normalizedRoast ?? 'none'}::${entry.grindPreference || ''}::${entry.packSize}`;
 
     this.items.update((current) => {
       const existingIndex = current.findIndex((i) => i.key === key);
