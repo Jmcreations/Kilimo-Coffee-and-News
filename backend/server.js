@@ -15,7 +15,6 @@ const userRoutes = require('./routes/userRoutes');
 const orderRoutes = require('./routes/orderRoutes');
 const configRoutes = require('./routes/configRoutes');
 const { startNceTuesdayCron } = require('./jobs/nceSync');
-const { startReviewEmailCron } = require('./services/email');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -75,7 +74,6 @@ mongoose
   .then(() => {
     console.log('Connected to MongoDB Atlas');
     startNceTuesdayCron();
-    startReviewEmailCron();
     app.listen(PORT, '0.0.0.0', () => {
       console.log(`Server running on port ${PORT}`);
     });
