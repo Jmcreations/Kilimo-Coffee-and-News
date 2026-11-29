@@ -13,6 +13,14 @@ function createTransporter() {
   });
 }
 
+function escapeHtml(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
 function generateVerificationCode() {
   const code = crypto.randomInt(100000, 999999).toString();
   const codeHash = crypto.createHash('sha256').update(code).digest('hex');
@@ -26,7 +34,7 @@ async function sendVerificationCodeEmail(toEmail, fullName, code) {
   }
 
   const transporter = createTransporter();
-  const firstName = (fullName || 'Coffee Lover').split(' ')[0];
+  const firstName = escapeHtml((fullName || 'Coffee Lover').split(' ')[0]);
 
   const html = `
   <!DOCTYPE html>
@@ -69,6 +77,148 @@ async function sendVerificationCodeEmail(toEmail, fullName, code) {
     subject: `${code} is your Kilimo Coffee verification code`,
     html
   });
+}
+
+async function sendExportInquiryEmails(inquiry) {
+  if (!process.env.SMTP_USER || !process.env.SMTP_PASS) {
+    throw new Error('Email service is not configured (missing SMTP_USER or SMTP_PASS).');
+  }
+
+  const transporter = createTransporter();
+  const fromAddress = process.env.MAIL_FROM || `"Kilimo Coffee Export Desk" <${process.env.SMTP_USER}>`;
+  const deskInbox = (process.env.EXPORT_DESK_EMAIL || process.env.SMTP_USER).trim();
+
+  const safeName = escapeHtml(inquiry.fullName);
+  const safeCompany = escapeHtml(inquiry.companyName || 'Individual / Direct Buyer');
+  const safeCountry = escapeHtml(inquiry.country);
+  const safeEmail = escapeHtml(inquiry.email);
+  const safePhone = escapeHtml(inquiry.phone || 'Not provided');
+  const safeGrade = escapeHtml(inquiry.grade);
+  const safeRegion = escapeHtml(inquiry.preferredRegion || 'Any Highland Region');
+  const safeVolume = escapeHtml(inquiry.volume);
+  const safeDestination = escapeHtml(inquiry.destination);
+  const safeIncoterm = escapeHtml(inquiry.incoterm || 'FOB Mombasa');
+  const safeNotes = escapeHtml(inquiry.message || 'None provided');
+
+  // 1. Confirmation email to the international buyer
+  const buyerHtml = `
+  <!DOCTYPE html>
+  <html>
+  <body style="margin:0;padding:0;background-color:#F5F3EB;font-family:Arial,Helvetica,sans-serif;color:#1E293B;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="padding:28px 12px;">
+      <tr>
+        <td align="center">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:580px;background:#FFFFFF;border-radius:16px;border:1px solid #E5E0D5;overflow:hidden;">
+            <tr>
+              <td style="background:#1A110A;padding:24px 28px;color:#FFFFFF;">
+                <div style="font-size:11px;letter-spacing:1.4px;text-transform:uppercase;color:#66BB6A;font-weight:bold;">
+                  Kilimo Coffee Kenya &bull; International Export Desk
+                </div>
+                <div style="font-size:22px;font-weight:bold;margin-top:6px;">Export Inquiry Received</div>
+                <div style="font-size:13px;color:#D1D5DB;margin-top:4px;">
+                  Reference: <strong style="color:#66BB6A;">${inquiry.referenceCode}</strong>
+                </div>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:28px;">
+                <p style="margin:0 0 14px;font-size:15px;line-height:1.5;">
+                  Dear <strong>${safeName}</strong>,
+                </p>
+                <p style="margin:0 0 20px;font-size:14px;line-height:1.6;color:#4B5563;">
+                  Thank you for contacting Kilimo Coffee Kenya. Our export specialists have logged your green coffee inquiry and will respond within <strong>24 hours</strong> with current NCE auction availability, FOB/CIF pricing, and sample dispatch options.
+                </p>
+
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#FDFCF5;border:1px solid #E5E0D5;border-radius:12px;padding:16px;font-size:13px;">
+                  <tr>
+                    <td style="padding:6px 0;color:#6B7280;width:42%;">Coffee Type</td>
+                    <td style="padding:6px 0;font-weight:bold;color:#1A110A;">Green Beans (Unroasted Export Lot)</td>
+                  </tr>
+                  <tr>
+                    <td style="padding:6px 0;color:#6B7280;">Requested Grade</td>
+                    <td style="padding:6px 0;font-weight:bold;color:#2E7D32;">Grade ${safeGrade}</td>
+                  </tr>
+                  <tr>
+                    <td style="padding:6px 0;color:#6B7280;">Preferred Origin</td>
+                    <td style="padding:6px 0;font-weight:bold;color:#1A110A;">${safeRegion}</td>
+                  </tr>
+                  <tr>
+                    <td style="padding:6px 0;color:#6B7280;">Estimated Volume</td>
+                    <td style="padding:6px 0;font-weight:bold;color:#1A110A;">${safeVolume} MT</td>
+                  </tr>
+                  <tr>
+                    <td style="padding:6px 0;color:#6B7280;">Destination &amp; Terms</td>
+                    <td style="padding:6px 0;font-weight:bold;color:#1A110A;">${safeDestination} (${safeIncoterm})</td>
+                  </tr>
+                </table>
+
+                <p style="margin:20px 0 0;font-size:12px;line-height:1.6;color:#6B7280;">
+                  All export shipments include full Phytosanitary Certification, ICO Certificate of Origin, Weight &amp; Quality Notes, and pre-shipment cupping reports. Simply reply to this email if you need to attach additional specifications.
+                </p>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+  </html>`;
+
+  // 2. Internal alert email to your export desk (Reply-To set to buyer's email)
+  const adminHtml = `
+  <!DOCTYPE html>
+  <html>
+  <body style="margin:0;padding:0;background-color:#F5F3EB;font-family:Arial,Helvetica,sans-serif;color:#1E293B;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="padding:24px 12px;">
+      <tr>
+        <td align="center">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:580px;background:#FFFFFF;border-radius:14px;border:1px solid #E5E0D5;padding:24px;">
+            <tr>
+              <td>
+                <div style="font-size:11px;font-weight:bold;text-transform:uppercase;color:#2E7D32;">New Export Lead</div>
+                <div style="font-size:20px;font-weight:bold;color:#1A110A;margin-top:4px;">
+                  ${inquiry.referenceCode} &mdash; Grade ${safeGrade} (${safeVolume} MT)
+                </div>
+                <p style="font-size:13px;color:#4B5563;margin:8px 0 18px;">
+                  Hit <strong>Reply</strong> on this email to respond directly to <strong>${safeName}</strong> (${safeEmail}).
+                </p>
+
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:13px;border-top:1px solid #E5E7EB;">
+                  <tr><td style="padding:8px 0;color:#6B7280;width:36%;">Buyer Name</td><td style="padding:8px 0;font-weight:bold;">${safeName}</td></tr>
+                  <tr><td style="padding:8px 0;color:#6B7280;">Company</td><td style="padding:8px 0;">${safeCompany}</td></tr>
+                  <tr><td style="padding:8px 0;color:#6B7280;">Country</td><td style="padding:8px 0;">${safeCountry}</td></tr>
+                  <tr><td style="padding:8px 0;color:#6B7280;">Email</td><td style="padding:8px 0;"><a href="mailto:${safeEmail}">${safeEmail}</a></td></tr>
+                  <tr><td style="padding:8px 0;color:#6B7280;">Phone / WhatsApp</td><td style="padding:8px 0;">${safePhone}</td></tr>
+                  <tr><td style="padding:8px 0;color:#6B7280;">Coffee Spec</td><td style="padding:8px 0;font-weight:bold;color:#2E7D32;">Green Beans &bull; Grade ${safeGrade} &bull; ${safeRegion}</td></tr>
+                  <tr><td style="padding:8px 0;color:#6B7280;">Volume</td><td style="padding:8px 0;font-weight:bold;">${safeVolume} MT</td></tr>
+                  <tr><td style="padding:8px 0;color:#6B7280;">Destination</td><td style="padding:8px 0;">${safeDestination} (${safeIncoterm})</td></tr>
+                  <tr><td style="padding:8px 0;color:#6B7280;">Additional Notes</td><td style="padding:8px 0;">${safeNotes}</td></tr>
+                </table>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+  </html>`;
+
+  await Promise.all([
+    transporter.sendMail({
+      from: fromAddress,
+      to: inquiry.email,
+      replyTo: deskInbox,
+      subject: `Kilimo Coffee Export Inquiry (${inquiry.referenceCode}) — Grade ${inquiry.grade}`,
+      html: buyerHtml
+    }),
+    transporter.sendMail({
+      from: fromAddress,
+      to: deskInbox,
+      replyTo: inquiry.email,
+      subject: `[Export Lead ${inquiry.referenceCode}] ${inquiry.companyName || inquiry.fullName} — ${inquiry.volume} MT Grade ${inquiry.grade}`,
+      html: adminHtml
+    })
+  ]);
 }
 
 function getStageConfig(status, order) {
@@ -146,7 +296,7 @@ async function sendOrderStatusEmail(order, status) {
 
     const transporter = createTransporter();
     const frontendUrl = (process.env.FRONTEND_URL || 'https://kilimonews.co.ke').replace(/\/+$/, '');
-    const riderIconUrl = `${frontendUrl}/Images/deliver-photo.jpg`;
+    const riderIconUrl = `${frontendUrl}/Images/delivery-rider.png`;
     const stage = getStageConfig(status, order);
     const pct = stage.percent;
     const remainingPct = Math.max(0, 100 - pct);
@@ -201,7 +351,7 @@ async function sendOrderStatusEmail(order, status) {
                     Order <span style="color:#E67E22;">#${order.orderNumber}</span>
                   </div>
                   <p style="margin:12px 0 0;font-size:14px;color:#475569;line-height:1.5;">
-                    Hi ${order.customer.fullName}, ${stage.headline}.
+                    Hi ${escapeHtml(order.customer.fullName)}, ${stage.headline}.
                   </p>
                 </td>
               </tr>
@@ -264,7 +414,7 @@ async function sendOrderStatusEmail(order, status) {
                   <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
                     ${itemsRows}
                     <tr>
-                      <td style="padding-top:10px;font-size:13px;color:#6B7280;">Delivery (${order.deliveryMethod})</td>
+                      <td style="padding-top:10px;font-size:13px;color:#6B7280;">Delivery (${escapeHtml(order.deliveryMethod)})</td>
                       <td align="right" style="padding-top:10px;font-size:13px;color:#4B3621;">KES ${Number(order.deliveryFee || 0).toLocaleString()}</td>
                     </tr>
                     <tr>
@@ -303,5 +453,6 @@ async function sendOrderStatusEmail(order, status) {
 module.exports = {
   generateVerificationCode,
   sendVerificationCodeEmail,
+  sendExportInquiryEmails,
   sendOrderStatusEmail
 };

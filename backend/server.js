@@ -14,6 +14,7 @@ const authRoutes = require('./routes/authRoutes');
 const userRoutes = require('./routes/userRoutes');
 const orderRoutes = require('./routes/orderRoutes');
 const configRoutes = require('./routes/configRoutes');
+const inquiryRoutes = require('./routes/inquiryRoutes');
 const { startNceTuesdayCron } = require('./jobs/nceSync');
 
 const app = express();
@@ -45,7 +46,6 @@ app.use(cors({
   allowedHeaders: ['Content-Type', 'Authorization']
 }));
 
-// Normalize accidental double slashes (e.g. /api//news)
 app.use((req, _res, next) => {
   req.url = req.url.replace(/\/{2,}/g, '/');
   next();
@@ -68,6 +68,7 @@ app.use('/api/orders', resolveHandler(orderRoutes));
 app.use('/api/news', resolveHandler(newsRoutes));
 app.use('/api/config', resolveHandler(configRoutes));
 app.use('/api/ticker', resolveHandler(tickerRoutes));
+app.use('/api/inquiries', resolveHandler(inquiryRoutes));
 
 mongoose
   .connect(process.env.MONGO_URI)

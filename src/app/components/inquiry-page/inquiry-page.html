@@ -2,133 +2,173 @@
   <div class="max-w-7xl mx-auto px-6">
     <div class="text-center mb-12">
       <h2 class="font-serif text-4xl md:text-5xl mb-4 text-white">
-        Get In Touch
+        International Export Desk
       </h2>
       <p class="text-lg text-white/75 max-w-2xl mx-auto">
-        Connect with our team to purchase coffee or explore consulting services, training programs, and partnership opportunities.
+        Request bulk unroasted Kenyan green coffee lots, pre-shipment cupping samples, or agricultural advisory services.
       </p>
     </div>
 
     <div class="grid md:grid-cols-2 gap-12 items-start">
 
-      <!-- Left Side: Image and Services -->
+      <!-- Left Side: Image and Export Assurance -->
       <div class="rounded-2xl overflow-hidden border border-white/15 shadow-lg bg-[#261A11] text-white">
         <img
           src="/Images/export.jpg"
           alt="Kenyan Export Grade Green Coffee Lots"
           class="w-full h-60 sm:h-72 object-cover opacity-90"
         />
-        <div class="p-6 space-y-2">
-          <span class="inline-block px-3 py-1 rounded-full bg-[#2E7D32] text-white text-xs font-semibold">
-            Direct Export Desk
-          </span>
-          <h3 class="font-serif text-2xl">International Green &amp; Roasted Exports</h3>
+        <div class="p-6 space-y-3">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="inline-block px-3 py-1 rounded-full bg-[#2E7D32] text-white text-xs font-semibold">
+              Direct Export Desk
+            </span>
+            <span class="inline-block px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/30 text-xs font-semibold">
+              Green Beans Only
+            </span>
+          </div>
+          <h3 class="font-serif text-2xl">International Green Coffee Exports</h3>
           <p class="text-sm text-white/80 leading-relaxed">
-            FOB Mombasa &amp; air-freight specialty micro-lots (AA, AB, PB) shipped with full phytosanitary, ICO certificate of origin, and quality cupping reports.
+            FOB Mombasa &amp; air-freight specialty lots (AA, AB, PB, E, C, TT) packed in GrainPro-lined 60kg jute bags with full Phytosanitary, ICO Certificate of Origin, and quality cupping reports.
           </p>
         </div>
       </div>
 
-      <!-- Right Side: Contact Form -->
+      <!-- Right Side: Export Inquiry Form -->
       <div class="bg-[#FDFCF5] text-[#333333] p-8 rounded-2xl shadow-2xl border border-white/15">
+        @if (errorMessage()) {
+          <div class="mb-5 p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm">
+            {{ errorMessage() }}
+          </div>
+        }
+
+        @if (submittedReference()) {
+          <div class="mb-6 p-5 bg-[#2E7D32]/10 border border-[#2E7D32]/30 rounded-xl flex items-start gap-3">
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-6 w-6 text-[#2E7D32] shrink-0 mt-0.5"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+            <div class="space-y-1">
+              <div class="text-[#2E7D32] font-semibold">
+                Export Inquiry Received ({{ submittedReference() }})
+              </div>
+              <p class="text-sm text-[#333333]/80">
+                We have sent a confirmation summary to your email. A Kilimo Coffee export specialist will respond within 24 hours.
+              </p>
+            </div>
+          </div>
+        }
+
         <form (ngSubmit)="handleSubmit()" #inquiryForm="ngForm" class="space-y-5">
           <div class="grid sm:grid-cols-2 gap-5">
             <div>
-              <label for="fullName" class="block text-[#333333] mb-2">Full Name *</label>
+              <label for="fullName" class="block text-xs font-semibold text-[#4B3621] mb-1.5">Full Name *</label>
               <input type="text" id="fullName" name="fullName" [(ngModel)]="formData.fullName" required
-                class="w-full px-4 py-3 border border-[#4B3621]/20 rounded-md focus:outline-none focus:ring-2 focus:ring-[#2E7D32] bg-white" />
+                class="w-full px-4 py-3 border border-[#4B3621]/20 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#2E7D32] bg-white text-sm" />
             </div>
             <div>
-              <label for="companyName" class="block text-[#333333] mb-2">Company (Optional)</label>
+              <label for="companyName" class="block text-xs font-semibold text-[#4B3621] mb-1.5">Company / Roastery (Optional)</label>
               <input type="text" id="companyName" name="companyName" [(ngModel)]="formData.companyName"
-                class="w-full px-4 py-3 border border-[#4B3621]/20 rounded-md focus:outline-none focus:ring-2 focus:ring-[#2E7D32] bg-white" />
+                class="w-full px-4 py-3 border border-[#4B3621]/20 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#2E7D32] bg-white text-sm" />
             </div>
           </div>
 
           <div class="grid sm:grid-cols-2 gap-5">
             <div>
-              <label for="country" class="block text-[#333333] mb-2">Country *</label>
+              <label for="country" class="block text-xs font-semibold text-[#4B3621] mb-1.5">Buyer Country *</label>
               <input type="text" id="country" name="country" autocomplete="country" [(ngModel)]="formData.country" required
-                class="w-full px-4 py-3 border border-[#4B3621]/20 rounded-md focus:outline-none focus:ring-2 focus:ring-[#2E7D32] bg-white" />
+                placeholder="e.g. Germany, USA, UAE"
+                class="w-full px-4 py-3 border border-[#4B3621]/20 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#2E7D32] bg-white text-sm" />
             </div>
             <div>
-              <label for="email" class="block text-[#333333] mb-2">Email *</label>
+              <label for="email" class="block text-xs font-semibold text-[#4B3621] mb-1.5">Work Email *</label>
               <input type="email" id="email" name="email" autocomplete="email" [(ngModel)]="formData.email" required
-                class="w-full px-4 py-3 border border-[#4B3621]/20 rounded-md focus:outline-none focus:ring-2 focus:ring-[#2E7D32] bg-white" />
-            </div>
-          </div>
-
-          <div class="border-t border-[#4B3621]/10 pt-5">
-            <h4 class="font-serif text-[#4B3621] mb-4">Coffee Requirements</h4>
-            <div class="space-y-5">
-              <div class="grid sm:grid-cols-2 gap-5">
-                <div>
-                  <label for="beanType" class="block text-[#333333] mb-2">Type of Coffee *</label>
-                  <select id="beanType" name="beanType" [(ngModel)]="formData.beanType" required
-                    class="w-full px-4 py-3 border border-[#4B3621]/20 rounded-md focus:outline-none focus:ring-2 focus:ring-[#2E7D32] bg-white">
-                    <option value="">Select type</option>
-                    <option value="green">Green Beans (Unroasted)</option>
-                    <option value="roasted">Roasted Beans</option>
-                  </select>
-                </div>
-                <div>
-                  <label for="grade" class="block text-[#333333] mb-2">Preferred Grade *</label>
-                  <select id="grade" name="grade" [(ngModel)]="formData.grade" required
-                    class="w-full px-4 py-3 border border-[#4B3621]/20 rounded-md focus:outline-none focus:ring-2 focus:ring-[#2E7D32] bg-white">
-                    <option value="">Select grade</option>
-                    <option value="AA">AA - Premium</option>
-                    <option value="AB">AB - Premium</option>
-                    <option value="PB">PB (Peaberry) - Premium</option>
-                    <option value="E">E (Elephant) - Rare</option>
-                    <option value="C">C - Standard</option>
-                    <option value="TT">TT - Light</option>
-                  </select>
-                </div>
-              </div>
-
-              <div class="grid sm:grid-cols-2 gap-5">
-                <div>
-                  <label for="volume" class="block text-[#333333] mb-2">Volume Required *</label>
-                  <select id="volume" name="volume" [(ngModel)]="formData.volume" required
-                    class="w-full px-4 py-3 border border-[#4B3621]/20 rounded-md focus:outline-none focus:ring-2 focus:ring-[#2E7D32] bg-white">
-                    <option value="">Select volume</option>
-                    <option value="1-5">1 - 5 MT</option>
-                    <option value="5-20">5 - 20 MT</option>
-                    <option value="20-50">20 - 50 MT</option>
-                    <option value="50-100">50 - 100 MT</option>
-                    <option value="100+">100+ MT</option>
-                  </select>
-                </div>
-                <div>
-                  <label for="destination" class="block text-[#333333] mb-2">Destination *</label>
-                  <input type="text" id="destination" name="destination" [(ngModel)]="formData.destination" required placeholder="e.g. Hamburg, Germany"
-                    class="w-full px-4 py-3 border border-[#4B3621]/20 rounded-md focus:outline-none focus:ring-2 focus:ring-[#2E7D32] bg-white" />
-                </div>
-              </div>
+                class="w-full px-4 py-3 border border-[#4B3621]/20 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#2E7D32] bg-white text-sm" />
             </div>
           </div>
 
           <div>
-            <label for="message" class="block text-[#333333] mb-2">Additional Notes</label>
-            <textarea id="message" name="message" [(ngModel)]="formData.message" rows="3" placeholder="Any specific requirements, certifications needed, packaging preferences..."
-              class="w-full px-4 py-3 border border-[#4B3621]/20 rounded-md focus:outline-none focus:ring-2 focus:ring-[#2E7D32] bg-white resize-none"></textarea>
+            <label for="phone" class="block text-xs font-semibold text-[#4B3621] mb-1.5">Phone / WhatsApp (Optional)</label>
+            <input type="tel" id="phone" name="phone" [(ngModel)]="formData.phone" placeholder="+49 170 0000000"
+              class="w-full px-4 py-3 border border-[#4B3621]/20 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#2E7D32] bg-white text-sm" />
           </div>
 
-          <button type="submit" [disabled]="!inquiryForm.form.valid" class="w-full bg-[#2E7D32] text-white px-8 py-4 rounded-md hover:bg-[#2E7D32]/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer">
-            Submit Inquiry
-          </button>
+          <div class="border-t border-[#4B3621]/10 pt-5 space-y-5">
+            <div class="flex items-center justify-between gap-2">
+              <h4 class="font-serif text-lg text-[#4B3621]">Green Coffee Export Specifications</h4>
+              <span class="px-2.5 py-0.5 rounded-md bg-[#4B3621]/10 text-[#4B3621] text-[11px] font-bold">
+                Green Beans Only
+              </span>
+            </div>
 
-          @if (submitted) {
-            <div class="mt-4 p-4 bg-[#2E7D32]/10 border border-[#2E7D32]/30 rounded-md flex items-center gap-3">
-              <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-6 w-6 text-[#2E7D32] flex-shrink-0"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+            <div class="grid sm:grid-cols-2 gap-5">
               <div>
-                <div class="text-[#2E7D32] font-semibold">Inquiry received!</div>
-                <div class="text-sm text-[#333333]/70">
-                  A Kilimo News team member will reach out within 24 hours.
-                </div>
+                <label for="grade" class="block text-xs font-semibold text-[#4B3621] mb-1.5">Preferred Grade *</label>
+                <select id="grade" name="grade" [(ngModel)]="formData.grade" required
+                  class="w-full px-4 py-3 border border-[#4B3621]/20 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#2E7D32] bg-white text-sm">
+                  <option value="">Select grade</option>
+                  <option value="AA">AA - Premium Bold</option>
+                  <option value="AB">AB - Classic Balanced</option>
+                  <option value="PB">PB (Peaberry) - Single Bean</option>
+                  <option value="E">E (Elephant) - Extra Large</option>
+                  <option value="C">C - Standard</option>
+                  <option value="TT">TT - Light Density</option>
+                </select>
+              </div>
+
+              <div>
+                <label for="preferredRegion" class="block text-xs font-semibold text-[#4B3621] mb-1.5">Preferred Origin Region</label>
+                <select id="preferredRegion" name="preferredRegion" [(ngModel)]="formData.preferredRegion"
+                  class="w-full px-4 py-3 border border-[#4B3621]/20 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#2E7D32] bg-white text-sm">
+                  @for (r of regions; track r) {
+                    <option [value]="r">{{ r }}</option>
+                  }
+                </select>
               </div>
             </div>
-          }
+
+            <div class="grid sm:grid-cols-2 gap-5">
+              <div>
+                <label for="volume" class="block text-xs font-semibold text-[#4B3621] mb-1.5">Volume Required *</label>
+                <select id="volume" name="volume" [(ngModel)]="formData.volume" required
+                  class="w-full px-4 py-3 border border-[#4B3621]/20 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#2E7D32] bg-white text-sm">
+                  <option value="">Select volume</option>
+                  <option value="1-5">1 - 5 MT</option>
+                  <option value="5-20">5 - 20 MT</option>
+                  <option value="20-50">20 - 50 MT</option>
+                  <option value="50-100">50 - 100 MT</option>
+                  <option value="100+">100+ MT</option>
+                </select>
+              </div>
+
+              <div>
+                <label for="incoterm" class="block text-xs font-semibold text-[#4B3621] mb-1.5">Shipping Terms *</label>
+                <select id="incoterm" name="incoterm" [(ngModel)]="formData.incoterm" required
+                  class="w-full px-4 py-3 border border-[#4B3621]/20 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#2E7D32] bg-white text-sm">
+                  @for (term of incoterms; track term) {
+                    <option [value]="term">{{ term }}</option>
+                  }
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label for="destination" class="block text-xs font-semibold text-[#4B3621] mb-1.5">Destination Port / City *</label>
+              <input type="text" id="destination" name="destination" [(ngModel)]="formData.destination" required placeholder="e.g. Port of Hamburg, Germany"
+                class="w-full px-4 py-3 border border-[#4B3621]/20 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#2E7D32] bg-white text-sm" />
+            </div>
+          </div>
+
+          <div>
+            <label for="message" class="block text-xs font-semibold text-[#4B3621] mb-1.5">Additional Notes</label>
+            <textarea id="message" name="message" [(ngModel)]="formData.message" rows="3" placeholder="Sample requests, GrainPro/vacuum bag specs, target cupping score, or delivery window..."
+              class="w-full px-4 py-3 border border-[#4B3621]/20 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#2E7D32] bg-white text-sm resize-none"></textarea>
+          </div>
+
+          <button
+            type="submit"
+            appPreventDoubleClick
+            [disabled]="!inquiryForm.form.valid || submitting()"
+            class="w-full bg-[#2E7D32] text-white font-semibold px-8 py-4 rounded-xl hover:bg-[#256628] transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer shadow-sm">
+            {{ submitting() ? 'Submitting Export Inquiry...' : 'Submit Export Inquiry' }}
+          </button>
         </form>
       </div>
     </div>

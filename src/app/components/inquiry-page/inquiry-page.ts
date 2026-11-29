@@ -1,58 +1,107 @@
-import { Component } from '@angular/core';
+import { Component, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { HttpClient } from '@angular/common/http';
+import { AuthService } from '../../services/auth.service';
+import { PreventDoubleClickDirective } from '../../directives/prevent-double-click';
 
 @Component({
   selector: 'app-inquiry-page',
-  imports: [CommonModule, FormsModule],
   standalone: true,
+  imports: [CommonModule, FormsModule, PreventDoubleClickDirective],
   templateUrl: './inquiry-page.html',
-  styleUrl: './inquiry-page.scss',
+  styleUrl: './inquiry-page.scss'
 })
-export class InquiryPage {
+export class InquiryPage implements OnInit {
+  private http = inject(HttpClient);
+  private auth = inject(AuthService);
+
+  regions = [
+    'Any Highland Region',
+    'Kirinyaga',
+    'Nyeri',
+    "Murang'a",
+    'Kiambu',
+    'Kericho',
+    'Nandi',
+    'Machakos'
+  ];
+
+  incoterms = ['FOB Mombasa', 'CIF Destination Port', 'Air Freight (JKIA Nairobi)'];
+
   formData = {
     fullName: '',
     companyName: '',
     country: '',
     email: '',
-    beanType: '',
-    volume: '',
+    phone: '',
+    beanType: 'Green Beans',
     grade: '',
+    preferredRegion: 'Any Highland Region',
+    volume: '',
     destination: '',
-    message: '',
-};
+    incoterm: 'FOB Mombasa',
+    message: ''
+  };
 
-submitted= false;
+  submitting = signal<boolean>(false);
+  submittedReference = signal<string>('');
+  errorMessage = signal<string>('');
 
-services = [
-    'Purchase premium Kenyan coffee from licensed dealers, estates, and producers',
-    'Strategic consulting for agriculture investments in Africa',
-    'Real-time market intelligence and industry insights',
-    'Content development for digital agriculture stakeholders in Kenya',
-    'Event management and industry networking opportunities',
-  ];
-
-  handleSubmit() {
-    this.submitted = true;
-    
-    // Reset form after 5 seconds
-    setTimeout(() => {
-      this.submitted = false;
-      this.formData = {
-        fullName: '',
-        companyName: '',
-        country: '',
-        email: '',
-        beanType: '',
-        volume: '',
-        grade: '',
-        destination: '',
-        message: '',
-      };
-    }, 5000);
+  ngOnInit(): void {
+    const user = this.auth.currentUser();
+    if (user) {
+      this.formData.fullName = user.name || '';
+      this.formData.email = user.email || '';
+      if (user.phone) {
+        this.formData.phone = user.phone;
+      }
+    }
   }
 
-  onSubmit() {
+  handleSubmit(): void {
+    if (this.submitting()) return;
+
+    this.errorMessage.set('');
+    this.submittedReference.set('');
+    this.submitting.set(true);
+
+    this.http
+      .post<{ referenceCode: string }>(`${this.auth.getApiBase()}/inquiries`, {
+        ...this.formData,
+        beanType: 'Green Beans'
+      })
+      .subscribe({
+        next: (res) => {
+          this.submitting.set(false);
+          this.submittedReference.set(res.referenceCode || 'EXP-RECEIVED');
+
+          const user = this.auth.currentUser();
+          this.formData = {
+            fullName: user?.name || '',
+            companyName: '',
+            country: '',
+            email: user?.email || '',
+            phone: user?.phone || '',
+            beanType: 'Green Beans',
+            grade: '',
+            preferredRegion: 'Any Highland Region',
+            volume: '',
+            destination: '',
+            incoterm: 'FOB Mombasa',
+            message: ''
+          };
+        },
+        error: (err) => {
+          this.submitting.set(false);
+          this.errorMessage.set(
+            err.error?.message || 'Could not submit your export inquiry. Please try again.'
+          );
+        }
+      });
+  }
+
+  onSubmit(): void {
     this.handleSubmit();
   }
 }
