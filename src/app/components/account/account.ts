@@ -102,7 +102,9 @@ export class Account implements OnInit {
     }
 
     if (isPlatformBrowser(this.platformId)) {
-      const draft = localStorage.getItem('kilimo_checkout_draft');
+      localStorage.removeItem('kilimo_checkout_draft');
+      const owner = user?.email?.trim().toLowerCase() || 'guest';
+      const draft = localStorage.getItem(`kilimo_checkout_draft:${owner}`);
       this.hasSavedCheckoutDraft.set(!!draft || this.cart.totalItems() > 0);
     }
 

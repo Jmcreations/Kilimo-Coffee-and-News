@@ -70,6 +70,29 @@ export class AuthService {
     }
   }
 
+  private purgeCheckoutStorage(clearAllUsers: boolean): void {
+    if (!isPlatformBrowser(this.platformId)) return;
+    try {
+      // Always remove legacy un-scoped keys so old drafts/carts cannot bleed between accounts
+      localStorage.removeItem('kilimo_checkout_draft');
+      localStorage.removeItem('kilimo_coffee_cart_v1');
+
+      if (clearAllUsers) {
+        const keysToRemove: string[] = [];
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          if (
+            k &&
+            (k.startsWith('kilimo_checkout_draft') || k.startsWith('kilimo_coffee_cart'))
+          ) {
+            keysToRemove.push(k);
+          }
+        }
+        keysToRemove.forEach((k) => localStorage.removeItem(k));
+      }
+    } catch {}
+  }
+
   getToken(): string | null {
     if (!isPlatformBrowser(this.platformId)) return null;
     return localStorage.getItem('kilimo_token');
@@ -171,6 +194,7 @@ export class AuthService {
   }
 
   private handleAuthSuccess(res: AuthResponse): void {
+    this.purgeCheckoutStorage(false);
     if (isPlatformBrowser(this.platformId)) {
       localStorage.setItem('kilimo_token', res.token);
       localStorage.setItem('kilimo_user', JSON.stringify(res.user));
@@ -184,6 +208,7 @@ export class AuthService {
       localStorage.removeItem('kilimo_token');
       localStorage.removeItem('kilimo_user');
     }
+    this.purgeCheckoutStorage(true);
     this.currentUser.set(null);
     this.router.navigate(['/']);
   }

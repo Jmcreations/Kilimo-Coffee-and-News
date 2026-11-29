@@ -1,4 +1,4 @@
-import { Injectable, PLATFORM_ID, inject, signal, computed } from '@angular/core';
+import { Injectable, PLATFORM_ID, inject, signal, computed, effect } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { AuthService } from './auth.service';
@@ -62,10 +62,17 @@ export class CartService {
   private auth = inject(AuthService);
   private platformId = inject(PLATFORM_ID);
 
-  private readonly STORAGE_KEY = 'kilimo_coffee_cart_v1';
+  private readonly STORAGE_PREFIX = 'kilimo_coffee_cart_v2';
 
   items = signal<CartItem[]>(this.loadFromStorage());
   drawerOpen = signal<boolean>(false);
+
+  private syncCartOnUserChange = effect(() => {
+    this.auth.currentUser();
+    queueMicrotask(() => {
+      this.items.set(this.loadFromStorage());
+    });
+  });
 
   totalItems = computed(() =>
     this.items().reduce((sum, item) => sum + item.quantity, 0)
@@ -75,10 +82,16 @@ export class CartService {
     this.items().reduce((sum, item) => sum + item.unitPrice * item.quantity, 0)
   );
 
+  private getStorageKey(): string {
+    const owner = this.auth.currentUser()?.email?.trim().toLowerCase() || 'guest';
+    return `${this.STORAGE_PREFIX}:${owner}`;
+  }
+
   private loadFromStorage(): CartItem[] {
     if (!isPlatformBrowser(this.platformId)) return [];
     try {
-      const raw = localStorage.getItem(this.STORAGE_KEY);
+      localStorage.removeItem('kilimo_coffee_cart_v1');
+      const raw = localStorage.getItem(this.getStorageKey());
       return raw ? (JSON.parse(raw) as CartItem[]) : [];
     } catch {
       return [];
@@ -88,7 +101,7 @@ export class CartService {
   private saveToStorage(cart: CartItem[]): void {
     if (!isPlatformBrowser(this.platformId)) return;
     try {
-      localStorage.setItem(this.STORAGE_KEY, JSON.stringify(cart));
+      localStorage.setItem(this.getStorageKey(), JSON.stringify(cart));
     } catch {
       // Ignore storage quota errors
     }
@@ -149,7 +162,9 @@ export class CartService {
 
   clearCart(): void {
     this.items.set([]);
-    this.saveToStorage([]);
+    if (isPlatformBrowser(this.platformId)) {
+      localStorage.removeItem(this.getStorageKey());
+    }
   }
 
   placeOrder(payload: OrderPayload) {

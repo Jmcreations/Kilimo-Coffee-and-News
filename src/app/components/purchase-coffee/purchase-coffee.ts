@@ -5,6 +5,7 @@ import {
   inject,
   signal,
   computed,
+  effect,
   PLATFORM_ID
 } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
@@ -23,7 +24,7 @@ import { AuthService } from '../../services/auth.service';
 import { PreventDoubleClickDirective } from '../../directives/prevent-double-click';
 import { environment } from '../../../environments/environment';
 
-const CHECKOUT_DRAFT_KEY = 'kilimo_checkout_draft';
+const CHECKOUT_DRAFT_PREFIX = 'kilimo_checkout_draft';
 
 export type CoffeeGradeCode = 'AA' | 'AB' | 'PB' | 'C' | 'E' | 'TT';
 export type CoffeePrepOption = 'Green Beans' | 'Medium Roast' | 'Dark Roast';
@@ -169,7 +170,7 @@ export class PurchaseCoffee implements OnInit, OnDestroy {
     }
   ];
 
-  // Preparation / Roast Options (Whole Beans Only — No Grinding Options)
+  // Preparation / Roast Options (Whole Beans Only)
   prepOptions: Array<{
     value: CoffeePrepOption;
     title: string;
@@ -255,6 +256,7 @@ export class PurchaseCoffee implements OnInit, OnDestroy {
   private leafletMarker: any = null;
   private searchDebounceTimer: any = null;
   private activeSearchController: AbortController | null = null;
+  private lastSyncedOwner = '';
 
   counties = [
     'Nairobi',
@@ -271,18 +273,7 @@ export class PurchaseCoffee implements OnInit, OnDestroy {
     'Kisumu'
   ];
 
-  deliveryForm = {
-    fullName: '',
-    phone: '',
-    email: '',
-    deliveryMethod: 'Doorstep Delivery' as 'Doorstep Delivery' | 'Pickup Station',
-    county: 'Nairobi',
-    deliveryLocation: '',
-    notes: '',
-    latitude: -1.286389,
-    longitude: 36.817223,
-    mapsUrl: ''
-  };
+  deliveryForm = this.createEmptyDeliveryForm();
 
   subtotal = this.cart.subtotal;
 
@@ -293,15 +284,15 @@ export class PurchaseCoffee implements OnInit, OnDestroy {
 
   grandTotal = computed(() => this.subtotal() + this.deliveryFee());
 
-  ngOnInit(): void {
-    this.restoreCheckoutDraft();
-
-    const user = this.auth.currentUser();
-    if (user) {
-      if (!this.deliveryForm.fullName) this.deliveryForm.fullName = user.name || '';
-      if (!this.deliveryForm.email) this.deliveryForm.email = user.email || '';
-      if (!this.deliveryForm.phone && user.phone) this.deliveryForm.phone = user.phone;
+  private syncFormOnUserChange = effect(() => {
+    const owner = this.getActiveOwnerKey();
+    if (owner !== this.lastSyncedOwner) {
+      queueMicrotask(() => this.syncDeliveryStateForCurrentUser());
     }
+  });
+
+  ngOnInit(): void {
+    this.syncDeliveryStateForCurrentUser();
   }
 
   ngOnDestroy(): void {
@@ -312,6 +303,49 @@ export class PurchaseCoffee implements OnInit, OnDestroy {
     this.destroyLeafletMap();
   }
 
+  private createEmptyDeliveryForm() {
+    return {
+      fullName: '',
+      phone: '',
+      email: '',
+      deliveryMethod: 'Doorstep Delivery' as 'Doorstep Delivery' | 'Pickup Station',
+      county: 'Nairobi',
+      deliveryLocation: '',
+      notes: '',
+      latitude: -1.286389,
+      longitude: 36.817223,
+      mapsUrl: ''
+    };
+  }
+
+  private getActiveOwnerKey(): string {
+    return this.auth.currentUser()?.email?.trim().toLowerCase() || 'guest';
+  }
+
+  private getDraftStorageKey(): string {
+    return `${CHECKOUT_DRAFT_PREFIX}:${this.getActiveOwnerKey()}`;
+  }
+
+  private syncDeliveryStateForCurrentUser(): void {
+    const owner = this.getActiveOwnerKey();
+    this.lastSyncedOwner = owner;
+
+    // Reset to a clean slate before restoring user-scoped draft
+    this.deliveryForm = this.createEmptyDeliveryForm();
+    this.checkoutStep.set('cart');
+    this.draftSavedAt.set('');
+
+    this.restoreCheckoutDraft();
+
+    const user = this.auth.currentUser();
+    if (user) {
+      if (!this.deliveryForm.fullName) this.deliveryForm.fullName = user.name || '';
+      if (!this.deliveryForm.phone && user.phone) this.deliveryForm.phone = user.phone;
+      // Always bind logged-in checkout orders to the signed-in account's email
+      this.deliveryForm.email = user.email || '';
+    }
+  }
+
   private destroyLeafletMap(): void {
     if (this.leafletMap) {
       this.leafletMap.remove();
@@ -320,7 +354,6 @@ export class PurchaseCoffee implements OnInit, OnDestroy {
     }
   }
 
-  // Navigate to Home page #inquiry section for International Export (Green Beans Only)
   goToExportInquiry(): void {
     this.router.navigate(['/'], { fragment: 'inquiry' }).then(() => {
       if (isPlatformBrowser(this.platformId)) {
@@ -380,9 +413,17 @@ export class PurchaseCoffee implements OnInit, OnDestroy {
   saveCheckoutDraft(): void {
     if (!isPlatformBrowser(this.platformId)) return;
     try {
+      localStorage.removeItem('kilimo_checkout_draft');
+      const owner = this.getActiveOwnerKey();
+      const user = this.auth.currentUser();
+      if (user?.email) {
+        this.deliveryForm.email = user.email;
+      }
+
       localStorage.setItem(
-        CHECKOUT_DRAFT_KEY,
+        this.getDraftStorageKey(),
         JSON.stringify({
+          ownerEmail: owner,
           deliveryForm: this.deliveryForm,
           step: this.checkoutStep()
         })
@@ -394,9 +435,19 @@ export class PurchaseCoffee implements OnInit, OnDestroy {
   private restoreCheckoutDraft(): void {
     if (!isPlatformBrowser(this.platformId)) return;
     try {
-      const raw = localStorage.getItem(CHECKOUT_DRAFT_KEY);
+      // Purge any legacy un-scoped draft from older sessions
+      localStorage.removeItem('kilimo_checkout_draft');
+
+      const expectedOwner = this.getActiveOwnerKey();
+      const raw = localStorage.getItem(this.getDraftStorageKey());
       if (!raw) return;
+
       const parsed = JSON.parse(raw);
+      if (parsed.ownerEmail !== expectedOwner) {
+        localStorage.removeItem(this.getDraftStorageKey());
+        return;
+      }
+
       if (parsed.deliveryForm) {
         this.deliveryForm = { ...this.deliveryForm, ...parsed.deliveryForm };
       }
@@ -409,7 +460,8 @@ export class PurchaseCoffee implements OnInit, OnDestroy {
 
   private clearCheckoutDraft(): void {
     if (!isPlatformBrowser(this.platformId)) return;
-    localStorage.removeItem(CHECKOUT_DRAFT_KEY);
+    localStorage.removeItem('kilimo_checkout_draft');
+    localStorage.removeItem(this.getDraftStorageKey());
     this.draftSavedAt.set('');
   }
 
@@ -698,6 +750,9 @@ export class PurchaseCoffee implements OnInit, OnDestroy {
     this.submittingOrder.set(true);
     this.orderError.set('');
 
+    const activeUser = this.auth.currentUser();
+    const boundEmail = activeUser?.email?.trim() || this.deliveryForm.email.trim();
+
     const mappedItems = this.cart.items().map((item: CartItem) => {
       const isGreen = item.coffeeForm === 'Green Beans';
 
@@ -719,7 +774,7 @@ export class PurchaseCoffee implements OnInit, OnDestroy {
       customer: {
         fullName: this.deliveryForm.fullName.trim(),
         phone: this.deliveryForm.phone.trim(),
-        email: this.deliveryForm.email.trim(),
+        email: boundEmail,
         deliveryMethod: this.deliveryForm.deliveryMethod,
         county: this.deliveryForm.county,
         deliveryLocation: this.deliveryForm.deliveryLocation.trim(),
