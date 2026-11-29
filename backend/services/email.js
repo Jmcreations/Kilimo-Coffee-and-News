@@ -146,7 +146,7 @@ async function sendOrderStatusEmail(order, status) {
 
     const transporter = createTransporter();
     const frontendUrl = (process.env.FRONTEND_URL || 'https://kilimonews.co.ke').replace(/\/+$/, '');
-    const riderIconUrl = `${frontendUrl}/Images/delivery-rider.png`;
+    const riderIconUrl = `${frontendUrl}/Images/deliver-photo.jpg`;
     const stage = getStageConfig(status, order);
     const pct = stage.percent;
     const remainingPct = Math.max(0, 100 - pct);
