@@ -8,14 +8,14 @@
       <div>
         <h1 class="font-serif text-2xl sm:text-3xl text-[#4B3621]">Coffee Delivery Queue</h1>
         <p class="text-xs sm:text-sm text-[#333333]/75 mt-1">
-          View customer drop-off locations, coffee specifications, and update dispatch status
+          View customer drop-off pins, coffee grades, roast profiles, and update dispatch status
         </p>
       </div>
 
       <button
         type="button"
         (click)="fetchOrders()"
-        class="btn-feedback self-start sm:self-auto px-4 py-2 rounded-lg bg-white border border-[#4B3621]/20 text-xs sm:text-sm font-medium text-[#4B3621]">
+        class="btn-feedback self-start sm:self-auto px-4 py-2 rounded-lg bg-white border border-[#4B3621]/20 text-xs sm:text-sm font-medium text-[#4B3621] cursor-pointer">
         Refresh Orders
       </button>
     </div>
@@ -80,23 +80,39 @@
                 </span>
               </div>
 
-              <!-- Delivery Destination -->
-              <div class="py-3.5 border-b border-[#4B3621]/10 text-xs sm:text-sm space-y-1">
+              <!-- Delivery Destination & Map Pin -->
+              <div class="py-3.5 border-b border-[#4B3621]/10 text-xs sm:text-sm space-y-1.5">
                 <p class="text-[#333333]">
                   <strong class="text-[#4B3621]">Destination:</strong>
-                  {{ order.customer.county }} — {{ order.customer.deliveryLocation }}
+                  {{ order.customer.county }} &mdash; {{ order.customer.deliveryLocation }}
                 </p>
-                <p class="text-[#333333]/80">
-                  <strong class="text-[#4B3621]">Method:</strong> {{ order.deliveryMethod }}
+
+                <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[#333333]/80">
+                  <span>
+                    <strong class="text-[#4B3621]">Method:</strong> {{ order.deliveryMethod }}
+                  </span>
                   @if (order.preferredDeliveryDate) {
-                    <span> &bull; Preferred: {{ order.preferredDeliveryDate }}</span>
+                    <span>&bull; Preferred: {{ order.preferredDeliveryDate }}</span>
                   }
-                </p>
-                @if (order.customer.deliveryNotes) {
-                  <p class="text-[#333333]/75 italic">Note: "{{ order.customer.deliveryNotes }}"</p>
+                  @if (order.customer.mapsUrl) {
+                    <a
+                      [href]="order.customer.mapsUrl"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="inline-flex items-center gap-1 font-semibold text-[#2E7D32] hover:underline">
+                      Open Pinned Map &nearr;
+                    </a>
+                  }
+                </div>
+
+                @if (order.customer.notes || order.customer.deliveryNotes) {
+                  <p class="text-[#333333]/75 italic">
+                    Note: "{{ order.customer.notes || order.customer.deliveryNotes }}"
+                  </p>
                 }
+
                 @if (order.assignedRider) {
-                  <p class="text-xs text-[#2E7D32] font-medium pt-1">
+                  <p class="text-xs text-[#2E7D32] font-medium pt-0.5">
                     Assigned Rider: {{ order.assignedRider.name }}
                   </p>
                 }
@@ -104,17 +120,27 @@
 
               <!-- Itemized Coffee Bags -->
               <div class="pt-3.5 space-y-2">
-                <p class="text-xs font-semibold uppercase tracking-wider text-[#4B3621]/70">Coffee Items</p>
+                <p class="text-xs font-semibold uppercase tracking-wider text-[#4B3621]/70">Coffee Specifications</p>
                 @for (item of order.items; track $index) {
-                  <div class="flex items-center justify-between gap-2 bg-[#FDFCF5] px-3 py-2 rounded-lg border border-[#4B3621]/10 text-xs sm:text-sm">
-                    <div>
-                      <span class="font-semibold text-[#4B3621]">{{ item.quantity }}x {{ item.region }}</span>
-                      <span class="text-[#333333]/80">
-                        ({{ item.coffeeForm }}@if (item.roastLevel) { &bull; {{ item.roastLevel }} } &bull; {{ item.packSize }})
-                      </span>
+                  <div class="flex items-start justify-between gap-3 bg-[#FDFCF5] px-3.5 py-2.5 rounded-xl border border-[#4B3621]/10 text-xs sm:text-sm">
+                    <div class="space-y-1">
+                      <div class="flex flex-wrap items-center gap-1.5">
+                        <span class="font-bold text-[#4B3621]">{{ item.quantity }}&times;</span>
+                        <span class="px-2 py-0.5 rounded-md bg-[#4B3621] text-white text-[11px] font-bold">
+                          Grade {{ item.grade || 'AA' }}
+                        </span>
+                        <span class="font-semibold text-[#4B3621]">{{ item.region }}</span>
+                        <span class="px-2 py-0.5 rounded-md bg-[#2E7D32]/15 text-[#2E7D32] text-[11px] font-bold">
+                          {{ item.packSize }}
+                        </span>
+                      </div>
+                      <p class="text-xs text-[#333333]/75">
+                        {{ item.coffeeForm === 'Green Beans' ? 'Green Beans (Unroasted)' : (item.roastLevel || item.coffeeForm) }}
+                        &bull; {{ item.beanFormat || 'Whole Beans' }}
+                      </p>
                     </div>
-                    <span class="font-medium text-[#4B3621] shrink-0">
-                      {{ order.currency }} {{ (item.unitPrice * item.quantity) | number }}
+                    <span class="font-semibold text-[#4B3621] shrink-0">
+                      {{ order.currency || 'KES' }} {{ (item.unitPrice * item.quantity) | number }}
                     </span>
                   </div>
                 }
@@ -124,36 +150,36 @@
             <!-- Total & Dispatch Action Buttons -->
             <div class="pt-4 border-t border-[#4B3621]/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div class="text-sm font-bold text-[#4B3621]">
-                Total: {{ order.currency }} {{ order.totalAmount | number }}
+                Total: {{ order.currency || 'KES' }} {{ order.totalAmount | number }}
               </div>
 
               <div class="flex flex-wrap gap-2">
-                @if (order.status === 'Pending') {
+                @if (order.status === 'Confirmed') {
                   <button
                     type="button"
                     [disabled]="updatingId() === order._id"
-                    (click)="updateStatus(order._id, 'Confirmed')"
-                    class="btn-feedback px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium">
-                    Confirm Order
+                    (click)="updateStatus(order._id, 'Prepared')"
+                    class="btn-feedback px-3.5 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 disabled:opacity-60 text-white text-xs font-medium cursor-pointer">
+                    Mark Prepared
                   </button>
                 }
 
-                @if (order.status === 'Pending' || order.status === 'Confirmed') {
+                @if (order.status === 'Confirmed' || order.status === 'Prepared') {
                   <button
                     type="button"
                     [disabled]="updatingId() === order._id"
-                    (click)="updateStatus(order._id, 'Out for Delivery')"
-                    class="btn-feedback px-3.5 py-2 rounded-lg bg-[#4B3621] hover:bg-[#3A2919] text-white text-xs font-medium">
+                    (click)="updateStatus(order._id, 'On the Way')"
+                    class="btn-feedback px-3.5 py-2 rounded-lg bg-[#4B3621] hover:bg-[#3A2919] disabled:opacity-60 text-white text-xs font-medium cursor-pointer">
                     Start Delivery
                   </button>
                 }
 
-                @if (order.status === 'Out for Delivery') {
+                @if (order.status === 'On the Way') {
                   <button
                     type="button"
                     [disabled]="updatingId() === order._id"
                     (click)="updateStatus(order._id, 'Delivered')"
-                    class="btn-feedback px-3.5 py-2 rounded-lg bg-[#2E7D32] hover:bg-[#256628] text-white text-xs font-medium">
+                    class="btn-feedback px-3.5 py-2 rounded-lg bg-[#2E7D32] hover:bg-[#256628] disabled:opacity-60 text-white text-xs font-medium cursor-pointer">
                     Mark Delivered
                   </button>
                 }

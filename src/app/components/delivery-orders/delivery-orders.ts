@@ -4,10 +4,14 @@ import { HttpClient } from '@angular/common/http';
 import { AuthService } from '../../services/auth.service';
 import { StaffNav } from '../staff-nav/staff-nav';
 
+export type OrderStatus = 'Confirmed' | 'Prepared' | 'On the Way' | 'Delivered' | 'Cancelled';
+
 export interface CoffeeOrderItem {
+  grade?: string;
   region: string;
-  coffeeForm: 'Roasted Beans' | 'Ground Coffee' | 'Green Beans';
+  coffeeForm: 'Roasted Beans' | 'Green Beans' | 'Ground Coffee';
   roastLevel?: 'Medium Roast' | 'Dark Roast' | null;
+  beanFormat?: string;
   packSize: string;
   quantity: number;
   unitPrice: number;
@@ -16,6 +20,7 @@ export interface CoffeeOrderItem {
 export interface CoffeeOrder {
   _id: string;
   orderNumber: string;
+  saleType?: string;
   items: CoffeeOrderItem[];
   customer: {
     fullName: string;
@@ -23,16 +28,20 @@ export interface CoffeeOrder {
     email?: string;
     county: string;
     deliveryLocation: string;
+    notes?: string;
     deliveryNotes?: string;
+    latitude?: number | null;
+    longitude?: number | null;
+    mapsUrl?: string;
   };
   deliveryMethod: string;
   preferredDeliveryDate?: string;
-  currency: string;
+  currency?: string;
   subtotal: number;
   deliveryFee: number;
   totalAmount: number;
-  status: 'Pending' | 'Confirmed' | 'Out for Delivery' | 'Delivered' | 'Cancelled';
-  assignedRider?: { name: string; phone?: string } | null;
+  status: OrderStatus;
+  assignedRider?: { name: string; phone?: string; email?: string } | null;
   createdAt: string;
 }
 
@@ -52,7 +61,7 @@ export class DeliveryOrders implements OnInit {
   updatingId = signal<string | null>(null);
   errorMessage = signal<string>('');
 
-  readonly statusFilters = ['All', 'Pending', 'Confirmed', 'Out for Delivery', 'Delivered'];
+  readonly statusFilters = ['All', 'Confirmed', 'Prepared', 'On the Way', 'Delivered', 'Cancelled'];
 
   ngOnInit(): void {
     this.fetchOrders();
@@ -76,7 +85,7 @@ export class DeliveryOrders implements OnInit {
     });
   }
 
-  updateStatus(orderId: string, newStatus: CoffeeOrder['status']): void {
+  updateStatus(orderId: string, newStatus: OrderStatus): void {
     this.updatingId.set(orderId);
     this.http
       .patch<CoffeeOrder>(`${this.auth.getApiBase()}/orders/${orderId}/status`, { status: newStatus })
@@ -92,16 +101,18 @@ export class DeliveryOrders implements OnInit {
       });
   }
 
-  getBadgeClasses(status: CoffeeOrder['status']): string {
+  getBadgeClasses(status: string): string {
     switch (status) {
-      case 'Pending':
-        return 'bg-amber-100 text-amber-800 border-amber-200';
       case 'Confirmed':
         return 'bg-blue-100 text-blue-800 border-blue-200';
-      case 'Out for Delivery':
+      case 'Prepared':
+        return 'bg-amber-100 text-amber-800 border-amber-200';
+      case 'On the Way':
         return 'bg-purple-100 text-purple-800 border-purple-200';
       case 'Delivered':
         return 'bg-emerald-100 text-emerald-800 border-emerald-200';
+      case 'Cancelled':
+        return 'bg-red-100 text-red-800 border-red-200';
       default:
         return 'bg-gray-100 text-gray-700 border-gray-200';
     }

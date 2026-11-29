@@ -8,12 +8,19 @@
       <div>
         <h1 class="font-serif text-2xl sm:text-3xl text-[#4B3621]">Admin Control Panel</h1>
         <p class="text-xs sm:text-sm text-[#333333]/75 mt-1">
-          Manage staff accounts, roles, NCE auction pricing, drafts, and published articles
+          Manage coffee orders, staff accounts, roles, NCE auction pricing, drafts, and published articles
         </p>
       </div>
 
       <!-- Tab Switcher -->
       <div class="inline-flex flex-wrap rounded-xl bg-white p-1 border border-[#4B3621]/15 self-start">
+        <button
+          type="button"
+          (click)="activeTab.set('orders')"
+          [class]="activeTab() === 'orders' ? 'bg-[#4B3621] text-white' : 'text-[#4B3621] hover:bg-[#FDFCF5]'"
+          class="px-4 py-2 rounded-lg text-xs sm:text-sm font-medium transition-colors cursor-pointer">
+          Coffee Orders ({{ orders().length }})
+        </button>
         <button
           type="button"
           (click)="activeTab.set('users')"
@@ -136,6 +143,156 @@
     @if (errorMsg()) {
       <div class="p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm">
         {{ errorMsg() }}
+      </div>
+    }
+
+    <!-- TAB 0: COFFEE ORDERS & SPECIFICATIONS -->
+    @if (activeTab() === 'orders') {
+      <div class="space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="flex flex-wrap gap-2">
+            @for (status of ['All', 'Confirmed', 'Prepared', 'On the Way', 'Delivered', 'Cancelled']; track status) {
+              <button
+                type="button"
+                (click)="orderStatusFilter.set(status)"
+                [class]="orderStatusFilter() === status
+                  ? 'bg-[#4B3621] text-white'
+                  : 'bg-white text-[#4B3621] border border-[#4B3621]/15 hover:border-[#2E7D32]'"
+                class="px-3.5 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer">
+                {{ status }}
+              </button>
+            }
+          </div>
+
+          <button
+            type="button"
+            (click)="loadOrders()"
+            class="btn-feedback self-start sm:self-auto px-4 py-2 rounded-lg bg-white border border-[#4B3621]/20 text-xs font-semibold text-[#4B3621] cursor-pointer">
+            Refresh Orders
+          </button>
+        </div>
+
+        @if (loadingOrders()) {
+          <div class="bg-white rounded-2xl border border-[#4B3621]/15 p-8 text-center text-sm text-[#333333]/70">
+            Loading customer orders...
+          </div>
+        } @else if (filteredOrders().length === 0) {
+          <div class="bg-white rounded-2xl border border-[#4B3621]/15 p-12 text-center">
+            <p class="font-serif text-xl text-[#4B3621] mb-1">No orders in "{{ orderStatusFilter() }}"</p>
+            <p class="text-xs text-[#333333]/65">Customer purchases from the Local Coffee Storefront appear here automatically.</p>
+          </div>
+        } @else {
+          <div class="bg-white rounded-2xl border border-[#4B3621]/15 overflow-hidden shadow-2xs">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse text-sm">
+                <thead class="bg-[#FDFCF5] border-b border-[#4B3621]/10 text-xs uppercase text-[#4B3621]">
+                  <tr>
+                    <th class="py-3.5 px-4">Order</th>
+                    <th class="py-3.5 px-4">Customer &amp; Drop-Off</th>
+                    <th class="py-3.5 px-4">Coffee Lots (Grade, Region, Roast, Pack)</th>
+                    <th class="py-3.5 px-4">Total</th>
+                    <th class="py-3.5 px-4">Status</th>
+                    <th class="py-3.5 px-4 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-[#4B3621]/10 align-top">
+                  @for (order of filteredOrders(); track order._id) {
+                    <tr class="hover:bg-[#FDFCF5]/70">
+                      <td class="py-4 px-4 whitespace-nowrap">
+                        <div class="font-mono text-xs font-bold text-[#2E7D32]">{{ order.orderNumber }}</div>
+                        <div class="text-[11px] text-[#333333]/65 mt-0.5">
+                          {{ order.createdAt | date:'mediumDate' }}
+                        </div>
+                        <div class="text-[11px] text-[#4B3621]/80 mt-0.5">{{ order.deliveryMethod }}</div>
+                      </td>
+
+                      <td class="py-4 px-4 text-xs space-y-1 max-w-xs">
+                        <div class="font-semibold text-[#4B3621] text-sm">{{ order.customer.fullName }}</div>
+                        <div class="text-[#333333]/80">{{ order.customer.phone }}</div>
+                        <div class="text-[#333333]/80">
+                          <strong>{{ order.customer.county }}</strong> &mdash; {{ order.customer.deliveryLocation }}
+                        </div>
+                        @if (order.customer.mapsUrl) {
+                          <a
+                            [href]="order.customer.mapsUrl"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            class="inline-block font-semibold text-[#2E7D32] hover:underline">
+                            Open Pinned Map &nearr;
+                          </a>
+                        }
+                        @if (order.customer.notes || order.customer.deliveryNotes) {
+                          <div class="italic text-[#333333]/70">
+                            "{{ order.customer.notes || order.customer.deliveryNotes }}"
+                          </div>
+                        }
+                        @if (order.assignedRider) {
+                          <div class="text-[#2E7D32] font-medium">Rider: {{ order.assignedRider.name }}</div>
+                        }
+                      </td>
+
+                      <td class="py-4 px-4 space-y-2 min-w-[260px]">
+                        @for (item of order.items; track $index) {
+                          <div class="p-2.5 rounded-xl bg-[#FDFCF5] border border-[#4B3621]/10 text-xs space-y-1">
+                            <div class="flex flex-wrap items-center gap-1.5">
+                              <span class="font-bold text-[#4B3621]">{{ item.quantity }}&times;</span>
+                              <span class="px-2 py-0.5 rounded bg-[#4B3621] text-white text-[10px] font-bold">
+                                Grade {{ item.grade || 'AA' }}
+                              </span>
+                              <span class="font-semibold text-[#4B3621]">{{ item.region }}</span>
+                              <span class="px-2 py-0.5 rounded bg-[#2E7D32]/15 text-[#2E7D32] text-[10px] font-bold">
+                                {{ item.packSize }}
+                              </span>
+                            </div>
+                            <div class="flex items-center justify-between text-[11px] text-[#333333]/75">
+                              <span>
+                                {{ item.coffeeForm === 'Green Beans' ? 'Green Beans (Unroasted)' : (item.roastLevel || item.coffeeForm) }}
+                                &bull; {{ item.beanFormat || 'Whole Beans' }}
+                              </span>
+                              <span class="font-semibold text-[#4B3621]">
+                                KES {{ (item.unitPrice * item.quantity) | number }}
+                              </span>
+                            </div>
+                          </div>
+                        }
+                      </td>
+
+                      <td class="py-4 px-4 whitespace-nowrap text-xs">
+                        <div class="font-bold text-sm text-[#4B3621]">
+                          KES {{ order.totalAmount | number }}
+                        </div>
+                        <div class="text-[#333333]/65">
+                          Sub: {{ order.subtotal | number }} + Fee: {{ order.deliveryFee | number }}
+                        </div>
+                      </td>
+
+                      <td class="py-4 px-4 whitespace-nowrap">
+                        <select
+                          [ngModel]="order.status"
+                          [disabled]="updatingOrderId() === order._id"
+                          (ngModelChange)="updateOrderStatus(order, $event)"
+                          [class]="'px-2.5 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer ' + getOrderBadgeClasses(order.status)">
+                          @for (st of orderStatuses; track st) {
+                            <option [value]="st">{{ st }}</option>
+                          }
+                        </select>
+                      </td>
+
+                      <td class="py-4 px-4 text-right whitespace-nowrap">
+                        <button
+                          type="button"
+                          (click)="deleteOrder(order)"
+                          class="text-xs font-medium text-red-600 hover:underline cursor-pointer">
+                          Delete
+                        </button>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </div>
+        }
       </div>
     }
 

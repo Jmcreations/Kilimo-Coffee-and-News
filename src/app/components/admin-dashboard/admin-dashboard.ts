@@ -7,6 +7,7 @@ import { AuthService, StaffUser, UserRole } from '../../services/auth.service';
 import { StaffNav } from '../staff-nav/staff-nav';
 import { TickerService } from '../../services/ticker';
 import { PreventDoubleClickDirective } from '../../directives/prevent-double-click';
+import { CoffeeOrder, OrderStatus } from '../delivery-orders/delivery-orders';
 
 interface NewsRecord {
   _id: string;
@@ -39,10 +40,29 @@ export class AdminDashboard implements OnInit {
   auth = inject(AuthService);
   tickerService = inject(TickerService);
 
-  activeTab = signal<'users' | 'news' | 'roles'>('users');
+  activeTab = signal<'orders' | 'users' | 'news' | 'roles'>('users');
   newsStatusFilter = signal<'all' | 'draft' | 'published'>('all');
   feedbackMsg = signal<string>('');
   errorMsg = signal<string>('');
+
+  // Coffee Orders Management State
+  orders = signal<CoffeeOrder[]>([]);
+  loadingOrders = signal<boolean>(false);
+  orderStatusFilter = signal<string>('All');
+  updatingOrderId = signal<string | null>(null);
+  readonly orderStatuses: OrderStatus[] = [
+    'Confirmed',
+    'Prepared',
+    'On the Way',
+    'Delivered',
+    'Cancelled'
+  ];
+
+  filteredOrders = computed(() => {
+    const status = this.orderStatusFilter();
+    if (status === 'All') return this.orders();
+    return this.orders().filter((o) => o.status === status);
+  });
 
   // Dynamic Assignable Roles (Backend hides 'admin' & 'super_admin' from regular admins)
   availableRoles = signal<RoleDefinition[]>([
@@ -138,6 +158,7 @@ export class AdminDashboard implements OnInit {
     this.loadRoles();
     this.loadUsers();
     this.loadArticles();
+    this.loadOrders();
   }
 
   submitNceSaleUpdate(): void {
@@ -172,6 +193,73 @@ export class AdminDashboard implements OnInit {
   private clearAlerts(): void {
     this.feedbackMsg.set('');
     this.errorMsg.set('');
+  }
+
+  // --- COFFEE ORDERS MANAGEMENT ---
+  loadOrders(): void {
+    this.loadingOrders.set(true);
+    this.http.get<CoffeeOrder[]>(`${this.auth.getApiBase()}/orders`).subscribe({
+      next: (data) => {
+        this.orders.set(data);
+        this.loadingOrders.set(false);
+      },
+      error: (err) => {
+        this.loadingOrders.set(false);
+        this.errorMsg.set(err.error?.message || 'Failed to load coffee orders.');
+      }
+    });
+  }
+
+  updateOrderStatus(order: CoffeeOrder, nextStatus: OrderStatus): void {
+    if (order.status === nextStatus || this.updatingOrderId() === order._id) return;
+    this.clearAlerts();
+    this.updatingOrderId.set(order._id);
+
+    this.http
+      .patch<CoffeeOrder>(`${this.auth.getApiBase()}/orders/${order._id}/status`, {
+        status: nextStatus
+      })
+      .subscribe({
+        next: (updated) => {
+          this.updatingOrderId.set(null);
+          this.orders.update((list) => list.map((o) => (o._id === order._id ? updated : o)));
+          this.feedbackMsg.set(`Order ${updated.orderNumber} updated to "${updated.status}".`);
+        },
+        error: (err) => {
+          this.updatingOrderId.set(null);
+          this.errorMsg.set(err.error?.message || 'Failed to update order status.');
+        }
+      });
+  }
+
+  deleteOrder(order: CoffeeOrder): void {
+    if (!confirm(`Delete order ${order.orderNumber} for ${order.customer.fullName}?`)) return;
+    this.clearAlerts();
+
+    this.http.delete(`${this.auth.getApiBase()}/orders/${order._id}`).subscribe({
+      next: () => {
+        this.orders.update((list) => list.filter((o) => o._id !== order._id));
+        this.feedbackMsg.set(`Deleted order ${order.orderNumber}.`);
+      },
+      error: (err) => this.errorMsg.set(err.error?.message || 'Failed to delete order.')
+    });
+  }
+
+  getOrderBadgeClasses(status: string): string {
+    switch (status) {
+      case 'Confirmed':
+        return 'bg-blue-100 text-blue-800 border-blue-200';
+      case 'Prepared':
+        return 'bg-amber-100 text-amber-800 border-amber-200';
+      case 'On the Way':
+        return 'bg-purple-100 text-purple-800 border-purple-200';
+      case 'Delivered':
+        return 'bg-emerald-100 text-emerald-800 border-emerald-200';
+      case 'Cancelled':
+        return 'bg-red-100 text-red-800 border-red-200';
+      default:
+        return 'bg-gray-100 text-gray-700 border-gray-200';
+    }
   }
 
   // --- ROLE DEFINITIONS (SUPER ADMIN) ---
