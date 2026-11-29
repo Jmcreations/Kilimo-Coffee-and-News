@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal, PLATFORM_ID } from '@angular/core';
+import { Component, OnInit, OnDestroy, inject, signal, PLATFORM_ID } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -15,13 +15,13 @@ declare const AppleID: any;
   imports: [CommonModule, FormsModule, RouterLink],
   templateUrl: './login.html'
 })
-export class Login implements OnInit {
+export class Login implements OnInit, OnDestroy {
   private authService = inject(AuthService);
   private configService = inject(ConfigService);
   private route = inject(ActivatedRoute);
   private platformId = inject(PLATFORM_ID);
 
-  mode = signal<'login' | 'signup'>('login');
+  mode = signal<'login' | 'signup' | 'verify'>('login');
   isAppleDevice = signal<boolean>(false);
   activeSlide = signal<number>(0);
 
@@ -47,8 +47,16 @@ export class Login implements OnInit {
   agreedToTerms = true;
   showPassword = signal<boolean>(false);
 
+  // Email Verification Step State
+  pendingVerificationEmail = signal<string>('');
+  verificationCode = '';
+  resendingCode = signal<boolean>(false);
+  resendCooldown = signal<number>(0);
+  private cooldownTimer: any = null;
+
   loading = signal<boolean>(false);
   errorMessage = signal<string>('');
+  infoMessage = signal<string>('');
 
   private msalInstance: PublicClientApplication | null = null;
 
@@ -65,18 +73,48 @@ export class Login implements OnInit {
         /Macintosh|Mac OS X|iPhone|iPad|iPod/i.test(ua);
       this.isAppleDevice.set(isApple);
 
-      // Preload public OAuth client IDs from Northflank
       this.configService.ensureLoaded();
     }
   }
 
-  toggleMode(target: 'login' | 'signup'): void {
+  ngOnDestroy(): void {
+    if (this.cooldownTimer) {
+      clearInterval(this.cooldownTimer);
+    }
+  }
+
+  private startResendCooldown(seconds: number = 60): void {
+    if (this.cooldownTimer) {
+      clearInterval(this.cooldownTimer);
+    }
+    this.resendCooldown.set(seconds);
+    this.cooldownTimer = setInterval(() => {
+      this.resendCooldown.update((prev) => {
+        if (prev <= 1) {
+          clearInterval(this.cooldownTimer);
+          this.cooldownTimer = null;
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+  }
+
+  toggleMode(target: 'login' | 'signup' | 'verify'): void {
     this.mode.set(target);
     this.errorMessage.set('');
+    if (target !== 'verify') {
+      this.infoMessage.set('');
+    }
+  }
+
+  onCodeInput(raw: string): void {
+    this.verificationCode = (raw || '').replace(/\D/g, '').slice(0, 6);
   }
 
   onSubmit(): void {
     this.errorMessage.set('');
+    this.infoMessage.set('');
 
     if (!this.email.trim() || !this.password) {
       this.errorMessage.set('Please enter your email and password.');
@@ -90,21 +128,99 @@ export class Login implements OnInit {
 
     this.loading.set(true);
 
-    const request$ =
-      this.mode() === 'login'
-        ? this.authService.login(this.email, this.password)
-        : this.authService.register({
-            firstName: this.firstName,
-            lastName: this.lastName,
-            email: this.email,
-            password: this.password
-          });
+    if (this.mode() === 'login') {
+      this.authService.login(this.email, this.password).subscribe({
+        next: () => this.loading.set(false),
+        error: (err) => {
+          this.loading.set(false);
+          if (err.status === 403 && err.error?.requiresVerification) {
+            this.pendingVerificationEmail.set(
+              err.error.email || this.email.trim().toLowerCase()
+            );
+            this.verificationCode = '';
+            this.infoMessage.set(
+              err.error.message || 'We sent a 6-digit verification code to your email.'
+            );
+            this.mode.set('verify');
+            this.startResendCooldown(60);
+            return;
+          }
+          this.errorMessage.set(err.error?.message || 'Authentication failed. Please try again.');
+        }
+      });
+      return;
+    }
 
-    request$.subscribe({
-      next: () => this.loading.set(false),
+    this.authService
+      .register({
+        firstName: this.firstName,
+        lastName: this.lastName,
+        email: this.email,
+        password: this.password
+      })
+      .subscribe({
+        next: (res) => {
+          this.loading.set(false);
+          if (res.requiresVerification) {
+            this.pendingVerificationEmail.set(res.email || this.email.trim().toLowerCase());
+            this.verificationCode = '';
+            this.infoMessage.set(
+              res.message || 'We sent a 6-digit verification code to your email.'
+            );
+            this.mode.set('verify');
+            this.startResendCooldown(60);
+          }
+        },
+        error: (err) => {
+          this.loading.set(false);
+          this.errorMessage.set(err.error?.message || 'Registration failed. Please try again.');
+        }
+      });
+  }
+
+  submitVerificationCode(): void {
+    this.errorMessage.set('');
+    this.infoMessage.set('');
+
+    const targetEmail = this.pendingVerificationEmail() || this.email.trim().toLowerCase();
+    const cleanedCode = (this.verificationCode || '').trim();
+
+    if (!/^\d{6}$/.test(cleanedCode)) {
+      this.errorMessage.set('Please enter the 6-digit numeric code sent to your email.');
+      return;
+    }
+
+    this.loading.set(true);
+    this.authService.verifyEmail(targetEmail, cleanedCode).subscribe({
+      next: () => {
+        this.loading.set(false);
+      },
       error: (err) => {
         this.loading.set(false);
-        this.errorMessage.set(err.error?.message || 'Authentication failed. Please try again.');
+        this.errorMessage.set(err.error?.message || 'Invalid or expired verification code.');
+      }
+    });
+  }
+
+  resendCode(): void {
+    if (this.resendingCode() || this.resendCooldown() > 0) return;
+
+    const targetEmail = this.pendingVerificationEmail() || this.email.trim().toLowerCase();
+    if (!targetEmail) return;
+
+    this.errorMessage.set('');
+    this.infoMessage.set('');
+    this.resendingCode.set(true);
+
+    this.authService.resendVerificationCode(targetEmail).subscribe({
+      next: (res) => {
+        this.resendingCode.set(false);
+        this.infoMessage.set(res.message || 'A new 6-digit code has been sent to your email.');
+        this.startResendCooldown(60);
+      },
+      error: (err) => {
+        this.resendingCode.set(false);
+        this.errorMessage.set(err.error?.message || 'Could not resend code. Please try again.');
       }
     });
   }
@@ -112,6 +228,7 @@ export class Login implements OnInit {
   async continueWithProvider(provider: 'google' | 'microsoft' | 'apple'): Promise<void> {
     if (!isPlatformBrowser(this.platformId)) return;
     this.errorMessage.set('');
+    this.infoMessage.set('');
     this.loading.set(true);
 
     try {

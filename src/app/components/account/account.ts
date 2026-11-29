@@ -13,6 +13,7 @@ export interface CustomerOrderRecord {
   orderNumber?: string;
   status: string;
   deliveryMethod: string;
+  currency?: string;
   subtotal: number;
   deliveryFee: number;
   totalAmount: number;
@@ -35,12 +36,22 @@ export interface CustomerOrderRecord {
     region: string;
     coffeeForm: string;
     roastLevel?: string | null;
+    beanFormat?: string;
     grind?: string;
     packSize: PackSize;
     quantity: number;
     unitPrice: number;
   }>;
 }
+
+const GRADE_IMAGES: Record<string, string> = {
+  AA: '/Images/grade-aa.jpg',
+  AB: '/Images/grade-ab.jpg',
+  PB: '/Images/grade-pb.jpg',
+  E: '/Images/grade-e.jpg',
+  C: '/Images/grade-c.jpg',
+  TT: '/Images/grade-tt.jpg'
+};
 
 @Component({
   selector: 'app-account',
@@ -128,24 +139,24 @@ export class Account implements OnInit {
 
   reorderItems(order: CustomerOrderRecord): void {
     for (const item of order.items) {
+      const gradeCode = (item.grade || 'AA').toUpperCase();
       const isGreen = item.coffeeForm === 'Green Beans';
-      const payload = {
+
+      this.cart.addItem({
         region: item.region,
-        coffeeForm: isGreen ? 'Green Beans' as const : 'Roasted Beans' as const,
+        coffeeForm: isGreen ? 'Green Beans' : 'Roasted Beans',
         roastLevel: isGreen
           ? null
           : item.roastLevel === 'Dark Roast'
-            ? 'Dark Roast' as const
-            : 'Medium Roast' as const,
+            ? 'Dark Roast'
+            : 'Medium Roast',
         packSize: item.packSize,
         quantity: item.quantity,
         unitPrice: item.unitPrice,
-        image: '/Images/grade-aa.jpg',
-        productName: `${item.region} Grade ${item.grade || 'AA'}`,
-        grade: item.grade || 'AA',
-        grindPreference: isGreen ? 'Unroasted Green Beans' : item.grind || 'Whole Bean'
-      };
-      this.cart.addItem(payload);
+        image: GRADE_IMAGES[gradeCode] || '/Images/grade-aa.jpg',
+        productName: `${item.region} Grade ${gradeCode}`,
+        grade: gradeCode
+      });
     }
     this.router.navigate(['/purchase-coffee']);
   }

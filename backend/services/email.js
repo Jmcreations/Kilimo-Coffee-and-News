@@ -1,16 +1,11 @@
 const nodemailer = require('nodemailer');
-const cron = require('node-cron');
-const Order = require('../models/Order');
+const crypto = require('crypto');
 
 function createTransporter() {
-  if (!process.env.SMTP_HOST || !process.env.SMTP_USER || !process.env.SMTP_PASS) {
-    return null;
-  }
-
   return nodemailer.createTransport({
-    host: process.env.SMTP_HOST,
-    port: Number(process.env.SMTP_PORT) || 587,
-    secure: Number(process.env.SMTP_PORT) === 465,
+    host: process.env.SMTP_HOST || 'smtp.gmail.com',
+    port: Number(process.env.SMTP_PORT || 465),
+    secure: String(process.env.SMTP_SECURE || 'true') === 'true',
     auth: {
       user: process.env.SMTP_USER,
       pass: process.env.SMTP_PASS
@@ -18,181 +13,295 @@ function createTransporter() {
   });
 }
 
-function formatOrderCode(order) {
-  return order.orderNumber || `KLM-${order._id.toString().slice(-6).toUpperCase()}`;
+function generateVerificationCode() {
+  const code = crypto.randomInt(100000, 999999).toString();
+  const codeHash = crypto.createHash('sha256').update(code).digest('hex');
+  const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
+  return { code, codeHash, expiresAt };
 }
 
-function buildEmailTemplate({ customerName, orderCode, badgeText, headline, bodyText, ctaLabel, ctaUrl }) {
-  return `
-    <div style="font-family: Georgia, serif; background-color: #FDFCF5; padding: 32px 16px; color: #333333;">
-      <div style="max-width: 560px; margin: 0 auto; background: #FFFFFF; border: 1px solid #E6DFD3; border-radius: 16px; overflow: hidden;">
-        <div style="background-color: #1A110A; padding: 24px 28px; color: #FFFFFF;">
-          <div style="font-size: 20px; font-weight: bold; letter-spacing: 0.5px;">Kilimo Coffee</div>
-          <div style="font-size: 12px; color: #66BB6A; margin-top: 4px; font-family: Arial, sans-serif; text-transform: uppercase; letter-spacing: 1px;">
-            ${badgeText} &bull; Order ${orderCode}
-          </div>
-        </div>
-        <div style="padding: 28px; font-family: Arial, sans-serif; line-height: 1.6;">
-          <h2 style="font-family: Georgia, serif; color: #4B3621; margin-top: 0;">${headline}</h2>
-          <p style="font-size: 14px; color: #333333;">Hi ${customerName},</p>
-          <p style="font-size: 14px; color: #333333;">${bodyText}</p>
-          ${
-            ctaLabel && ctaUrl
-              ? `<div style="margin: 26px 0;">
-                   <a href="${ctaUrl}" style="display: inline-block; background-color: #2E7D32; color: #FFFFFF; text-decoration: none; padding: 12px 24px; border-radius: 10px; font-size: 14px; font-weight: bold;">
-                     ${ctaLabel}
-                   </a>
-                 </div>`
-              : ''
-          }
-          <hr style="border: none; border-top: 1px solid #EFECE1; margin: 24px 0;" />
-          <p style="font-size: 12px; color: #777777; margin: 0;">
-            Kilimo Coffee &amp; News &bull; Farm-Direct Kenyan Arabica
-          </p>
-        </div>
-      </div>
-    </div>
-  `;
-}
-
-async function sendMailSafe({ to, subject, html }) {
-  if (!to) return;
-  const transporter = createTransporter();
-  if (!transporter) {
-    console.warn(`[Email skipped - SMTP not configured] To: ${to} | Subject: ${subject}`);
-    return;
+async function sendVerificationCodeEmail(toEmail, fullName, code) {
+  if (!process.env.SMTP_USER || !process.env.SMTP_PASS) {
+    throw new Error('Email service is not configured (missing SMTP_USER or SMTP_PASS in backend/.env).');
   }
 
-  const fromAddress = process.env.SMTP_FROM || `"Kilimo Coffee" <${process.env.SMTP_USER}>`;
+  const transporter = createTransporter();
+  const firstName = (fullName || 'Coffee Lover').split(' ')[0];
+
+  const html = `
+  <!DOCTYPE html>
+  <html>
+  <body style="margin:0;padding:0;background-color:#F5F3EB;font-family:Arial,Helvetica,sans-serif;color:#1F2937;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="padding:28px 12px;">
+      <tr>
+        <td align="center">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#FFFFFF;border-radius:16px;border:1px solid #E5E0D5;overflow:hidden;">
+            <tr>
+              <td style="background:#1A110A;padding:22px 28px;color:#FFFFFF;">
+                <div style="font-size:11px;letter-spacing:1.4px;text-transform:uppercase;color:#66BB6A;font-weight:bold;">Kilimo Coffee Kenya</div>
+                <div style="font-size:20px;font-weight:bold;margin-top:4px;">Verify Your Email Address</div>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:28px;">
+                <p style="margin:0 0 14px;font-size:15px;line-height:1.5;">Hi <strong>${firstName}</strong>,</p>
+                <p style="margin:0 0 20px;font-size:14px;line-height:1.6;color:#4B5563;">
+                  Enter this 6-digit verification code on Kilimo Coffee to activate your account and track your coffee orders:
+                </p>
+                <div style="background:#FDFCF5;border:2px dashed #2E7D32;border-radius:12px;padding:18px;text-align:center;margin-bottom:20px;">
+                  <span style="font-family:'Courier New',monospace;font-size:32px;font-weight:bold;letter-spacing:8px;color:#1A110A;">${code}</span>
+                </div>
+                <p style="margin:0;font-size:12px;color:#6B7280;line-height:1.5;">
+                  This code expires in <strong>10 minutes</strong>. If you did not create an account on Kilimo Coffee, you can safely ignore this email.
+                </p>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+  </html>`;
+
   await transporter.sendMail({
-    from: fromAddress,
-    to,
-    subject,
+    from: process.env.MAIL_FROM || `"Kilimo Coffee Kenya" <${process.env.SMTP_USER}>`,
+    to: toEmail,
+    subject: `${code} is your Kilimo Coffee verification code`,
     html
   });
 }
 
-async function sendOrderStatusEmail(order, stage) {
-  const recipient = order?.customer?.email;
-  if (!recipient) return;
+function getStageConfig(status, order) {
+  const county = order.customer?.county || 'Nairobi';
+  const location = order.customer?.deliveryLocation || 'your drop-off location';
+  const riderName = order.assignedRider?.name || 'our dispatch partner';
 
-  const customerName = order.customer.fullName || 'Coffee Lover';
-  const orderCode = formatOrderCode(order);
-  const storeUrl = (process.env.FRONTEND_URL || 'https://kilimonews.co.ke').replace(/\/+$/, '');
-  const normalizedStage = (stage || '').toLowerCase().trim();
-
-  let payload = null;
-
-  if (normalizedStage === 'confirmed' || normalizedStage === 'pending') {
-    payload = {
-      subject: `Order Confirmed (${orderCode}) — Kilimo Coffee`,
-      badgeText: 'Order Confirmed',
-      headline: 'We have received your coffee order!',
-      bodyText: `Thank you for ordering from Kilimo Coffee. Your order <strong>${orderCode}</strong> (Total: <strong>KES ${Number(order.totalAmount).toLocaleString()}</strong>) is confirmed and queued for roasting and packing.`,
-      ctaLabel: 'Browse More Kenyan Lots',
-      ctaUrl: `${storeUrl}/purchase-coffee`
-    };
-  } else if (normalizedStage === 'prepared' || normalizedStage === 'preparing') {
-    payload = {
-      subject: `Your Coffee is Prepared (${orderCode}) — Kilimo Coffee`,
-      badgeText: 'Order Prepared',
-      headline: 'Freshly packed and ready for dispatch',
-      bodyText: `Your single-origin Kenyan coffee for order <strong>${orderCode}</strong> has been freshly prepared, sealed, and staged for our rider to pick up.`,
-      ctaLabel: 'Visit Kilimo Coffee',
-      ctaUrl: storeUrl
-    };
-  } else if (
-    normalizedStage === 'on the way' ||
-    normalizedStage === 'out for delivery' ||
-    normalizedStage === 'dispatched' ||
-    normalizedStage === 'in transit'
-  ) {
-    payload = {
-      subject: `Rider On The Way (${orderCode}) — Kilimo Coffee`,
-      badgeText: 'Rider Dispatched',
-      headline: 'Your coffee rider is on the way!',
-      bodyText: `Our dispatch rider has picked up order <strong>${orderCode}</strong> and is heading to <strong>${order.customer.deliveryLocation}, ${order.customer.county}</strong>. Please keep your phone (${order.customer.phone}) reachable.`,
-      ctaLabel: order.customer.mapsUrl ? 'View Pinned Drop-Off Location' : null,
-      ctaUrl: order.customer.mapsUrl || null
-    };
-  } else if (normalizedStage === 'delivered') {
-    payload = {
-      subject: `Order Delivered (${orderCode}) — Enjoy Your Brew!`,
-      badgeText: 'Delivered',
-      headline: 'Your Kilimo Coffee has arrived',
-      bodyText: `Order <strong>${orderCode}</strong> has been marked as delivered. Thank you for supporting Kenyan coffee farmers and cooperatives—we hope you enjoy every cup!`,
-      ctaLabel: 'Order Again',
-      ctaUrl: `${storeUrl}/purchase-coffee`
-    };
+  switch (status) {
+    case 'Prepared':
+      return {
+        percent: 42,
+        subject: `Order ${order.orderNumber} is roasted, packed & ready for dispatch`,
+        headline: 'Your coffee lot is packed and sealed',
+        events: [
+          { label: `Coffee lot freshly prepared, sealed & labeled for ${county}`, active: true },
+          { label: 'Order confirmed & scheduled at Kilimo Roastery', active: false }
+        ]
+      };
+    case 'On the Way':
+      return {
+        percent: 76,
+        subject: `Order ${order.orderNumber} is on the way to ${location}`,
+        headline: `Rider (${riderName}) is heading to ${location}`,
+        events: [
+          { label: `Package is delivering to customer, ${location}`, active: true },
+          { label: 'Package handed over to dispatch rider', active: false },
+          { label: 'Coffee lot freshly prepared & sealed', active: false },
+          { label: 'Order details confirmed by Kilimo Coffee', active: false }
+        ]
+      };
+    case 'Delivered':
+      return {
+        percent: 100,
+        subject: `Order ${order.orderNumber} has been delivered`,
+        headline: 'Delivered — enjoy your Kenyan highland coffee!',
+        events: [
+          { label: `Delivered to ${order.customer?.fullName || 'customer'} at ${location}`, active: true },
+          { label: `Rider (${riderName}) arrived at destination`, active: false },
+          { label: 'Coffee lot freshly prepared & sealed', active: false },
+          { label: 'Order details confirmed by Kilimo Coffee', active: false }
+        ]
+      };
+    case 'Confirmed':
+    default:
+      return {
+        percent: 14,
+        subject: `Order ${order.orderNumber} confirmed — Kilimo Coffee`,
+        headline: 'We have received your coffee order',
+        events: [
+          { label: 'Order details confirmed & queued for preparation', active: true }
+        ]
+      };
   }
+}
 
-  if (!payload) return;
+function formatEATDate(dateInput) {
+  const d = dateInput ? new Date(dateInput) : new Date();
+  return d.toLocaleString('en-KE', {
+    timeZone: 'Africa/Nairobi',
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false
+  });
+}
 
+async function sendOrderStatusEmail(order, status) {
   try {
-    await sendMailSafe({
-      to: recipient,
-      subject: payload.subject,
-      html: buildEmailTemplate({
-        customerName,
-        orderCode,
-        ...payload
+    const recipient = order?.customer?.email;
+    if (!recipient || !process.env.SMTP_USER || !process.env.SMTP_PASS || status === 'Cancelled') {
+      return;
+    }
+
+    const transporter = createTransporter();
+    const frontendUrl = (process.env.FRONTEND_URL || 'https://kilimonews.co.ke').replace(/\/+$/, '');
+    const riderIconUrl = `${frontendUrl}/Images/delivery-rider.png`;
+    const stage = getStageConfig(status, order);
+    const pct = stage.percent;
+    const remainingPct = Math.max(0, 100 - pct);
+    const riderLeftSpacer = Math.max(0, Math.min(88, pct - 6));
+    const timestamp = formatEATDate(new Date());
+
+    const itemsRows = (order.items || [])
+      .map((item) => {
+        const prep =
+          item.coffeeForm === 'Green Beans'
+            ? 'Green Beans (Unroasted)'
+            : item.roastLevel || 'Medium Roast';
+        return `
+          <tr>
+            <td style="padding:8px 0;border-bottom:1px solid #F3F4F6;font-size:13px;color:#1F2937;">
+              <strong>${item.quantity}&times; ${item.region} Grade ${item.grade || 'AA'}</strong>
+              <span style="color:#6B7280;"> (${item.packSize} &bull; ${prep} &bull; ${item.beanFormat || 'Whole Beans'})</span>
+            </td>
+            <td align="right" style="padding:8px 0;border-bottom:1px solid #F3F4F6;font-size:13px;font-weight:bold;color:#4B3621;white-space:nowrap;">
+              KES ${(item.unitPrice * item.quantity).toLocaleString()}
+            </td>
+          </tr>`;
       })
+      .join('');
+
+    const timelineRows = stage.events
+      .map(
+        (ev, idx) => `
+        <tr>
+          <td width="135" valign="top" style="padding:6px 10px 6px 0;font-size:12px;font-weight:${ev.active ? 'bold' : 'normal'};color:${ev.active ? '#1E293B' : '#94A3B8'};white-space:nowrap;">
+            ${idx === 0 ? timestamp : 'Completed'}
+          </td>
+          <td valign="top" style="padding:6px 0;font-size:13px;font-weight:${ev.active ? 'bold' : 'normal'};color:${ev.active ? '#1E293B' : '#64748B'};">
+            ${ev.label}
+          </td>
+        </tr>`
+      )
+      .join('');
+
+    const html = `
+    <!DOCTYPE html>
+    <html>
+    <body style="margin:0;padding:0;background-color:#F5F3EB;font-family:Arial,Helvetica,sans-serif;color:#1E293B;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="padding:28px 12px;">
+        <tr>
+          <td align="center">
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#FFFFFF;border-radius:16px;border:1px solid #E5E0D5;padding:32px 28px;">
+              <tr>
+                <td>
+                  <div style="font-size:26px;font-weight:bold;color:#1E293B;line-height:1.2;">Delivery status</div>
+                  <div style="font-size:15px;font-weight:bold;color:#1E293B;margin-top:4px;">
+                    Order <span style="color:#E67E22;">#${order.orderNumber}</span>
+                  </div>
+                  <p style="margin:12px 0 0;font-size:14px;color:#475569;line-height:1.5;">
+                    Hi ${order.customer.fullName}, ${stage.headline}.
+                  </p>
+                </td>
+              </tr>
+
+              <tr>
+                <td style="padding-top:26px;padding-bottom:6px;">
+                  <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+                    <tr>
+                      <td width="${riderLeftSpacer}%"></td>
+                      <td align="left">
+                        <img src="${riderIconUrl}" width="36" height="36" alt="Rider" style="display:block;border:0;" />
+                      </td>
+                    </tr>
+                  </table>
+                </td>
+              </tr>
+
+              <tr>
+                <td>
+                  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-radius:999px;overflow:hidden;background-color:#E5E7EB;">
+                    <tr>
+                      <td width="${pct}%" height="10" bgcolor="#F59E0B" style="background-color:#F59E0B;height:10px;font-size:1px;line-height:1px;">&nbsp;</td>
+                      ${remainingPct > 0 ? `<td width="${remainingPct}%" height="10" bgcolor="#E5E7EB" style="background-color:#E5E7EB;height:10px;font-size:1px;line-height:1px;">&nbsp;</td>` : ''}
+                    </tr>
+                  </table>
+                </td>
+              </tr>
+
+              <tr>
+                <td style="padding-top:14px;padding-bottom:26px;">
+                  <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+                    <tr>
+                      <td width="33%" align="left" style="font-size:13px;font-weight:${status === 'Confirmed' ? 'bold' : 'normal'};color:${status === 'Confirmed' ? '#1E293B' : '#64748B'};">
+                        &#128230; Confirmed
+                      </td>
+                      <td width="34%" align="center" style="font-size:13px;font-weight:${status === 'Prepared' || status === 'On the Way' ? 'bold' : 'normal'};color:${status === 'Prepared' || status === 'On the Way' ? '#1E293B' : '#64748B'};">
+                        &#128666; ${status === 'Prepared' ? 'Prepared' : 'On the Way'}
+                      </td>
+                      <td width="33%" align="right" style="font-size:13px;font-weight:${status === 'Delivered' ? 'bold' : 'normal'};color:${status === 'Delivered' ? '#2E7D32' : '#64748B'};">
+                        &#9989; Delivered
+                      </td>
+                    </tr>
+                  </table>
+                </td>
+              </tr>
+
+              <tr>
+                <td style="padding:16px;background:#F8FAFC;border-radius:12px;border:1px solid #E2E8F0;">
+                  <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+                    ${timelineRows}
+                  </table>
+                </td>
+              </tr>
+
+              <tr>
+                <td style="padding-top:22px;">
+                  <div style="font-size:12px;font-weight:bold;text-transform:uppercase;letter-spacing:0.8px;color:#4B3621;margin-bottom:8px;">
+                    Coffee Order Summary
+                  </div>
+                  <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+                    ${itemsRows}
+                    <tr>
+                      <td style="padding-top:10px;font-size:13px;color:#6B7280;">Delivery (${order.deliveryMethod})</td>
+                      <td align="right" style="padding-top:10px;font-size:13px;color:#4B3621;">KES ${Number(order.deliveryFee || 0).toLocaleString()}</td>
+                    </tr>
+                    <tr>
+                      <td style="padding-top:6px;font-size:15px;font-weight:bold;color:#1E293B;">Total Paid</td>
+                      <td align="right" style="padding-top:6px;font-size:15px;font-weight:bold;color:#2E7D32;">KES ${Number(order.totalAmount || 0).toLocaleString()}</td>
+                    </tr>
+                  </table>
+                </td>
+              </tr>
+
+              <tr>
+                <td align="center" style="padding-top:24px;">
+                  <a href="${frontendUrl}/account" style="display:inline-block;background:#2E7D32;color:#FFFFFF;text-decoration:none;font-size:13px;font-weight:bold;padding:12px 24px;border-radius:10px;">
+                    Track Live Order in Your Account &rarr;
+                  </a>
+                </td>
+              </tr>
+            </table>
+          </td>
+        </tr>
+      </table>
+    </body>
+    </html>`;
+
+    await transporter.sendMail({
+      from: process.env.MAIL_FROM || `"Kilimo Coffee Kenya" <${process.env.SMTP_USER}>`,
+      to: recipient,
+      subject: stage.subject,
+      html
     });
   } catch (err) {
-    console.error(`Failed sending "${stage}" email for ${orderCode}:`, err.message);
+    console.error('Delivery status email failed:', err.message);
   }
-}
-
-async function sendTwoHourReviewEmail(order) {
-  const recipient = order?.customer?.email;
-  if (!recipient) return;
-
-  const customerName = order.customer.fullName || 'Coffee Lover';
-  const orderCode = formatOrderCode(order);
-  const storeUrl = (process.env.FRONTEND_URL || 'https://kilimonews.co.ke').replace(/\/+$/, '');
-
-  await sendMailSafe({
-    to: recipient,
-    subject: `How was your Kilimo Coffee? (${orderCode})`,
-    html: buildEmailTemplate({
-      customerName,
-      orderCode,
-      badgeText: 'Share Your Feedback',
-      headline: 'How is your cup tasting?',
-      bodyText: `It has been two hours since order <strong>${orderCode}</strong> arrived. We would love to hear what you think of the roast, aroma, and delivery experience.`,
-      ctaLabel: 'Leave a Product Review',
-      ctaUrl: `${storeUrl}/purchase-coffee?review=${encodeURIComponent(orderCode)}`
-    })
-  });
-}
-
-// Runs every 10 minutes to send the 2-hour post-delivery review email reliably across restarts
-function startReviewEmailCron() {
-  cron.schedule('*/10 * * * *', async () => {
-    try {
-      const twoHoursAgo = new Date(Date.now() - 2 * 60 * 60 * 1000);
-      const dueOrders = await Order.find({
-        status: 'Delivered',
-        reviewEmailSent: { $ne: true },
-        deliveredAt: { $ne: null, $lte: twoHoursAgo }
-      });
-
-      for (const order of dueOrders) {
-        try {
-          await sendTwoHourReviewEmail(order);
-          order.reviewEmailSent = true;
-          await order.save();
-        } catch (err) {
-          console.error(`Failed 2-hour review email for order ${order._id}:`, err.message);
-        }
-      }
-    } catch (err) {
-      console.error('Review email cron error:', err.message);
-    }
-  });
 }
 
 module.exports = {
-  sendOrderStatusEmail,
-  startReviewEmailCron
+  generateVerificationCode,
+  sendVerificationCodeEmail,
+  sendOrderStatusEmail
 };

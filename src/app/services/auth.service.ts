@@ -14,6 +14,7 @@ export interface AuthUser {
   phone?: string;
   role: UserRole;
   authProvider?: string;
+  isEmailVerified?: boolean;
 }
 
 export interface StaffUser {
@@ -28,6 +29,14 @@ export interface StaffUser {
 interface AuthResponse {
   token: string;
   user: AuthUser;
+}
+
+export interface RegisterResponse {
+  requiresVerification?: boolean;
+  email?: string;
+  message?: string;
+  token?: string;
+  user?: AuthUser;
 }
 
 export interface OAuthPayload {
@@ -116,8 +125,24 @@ export class AuthService {
 
   register(payload: { firstName: string; lastName: string; email: string; password: string }) {
     return this.http
-      .post<AuthResponse>(`${this.authUrl}/register`, payload)
+      .post<RegisterResponse>(`${this.authUrl}/register`, payload)
+      .pipe(
+        tap((res) => {
+          if (res.token && res.user) {
+            this.handleAuthSuccess({ token: res.token, user: res.user });
+          }
+        })
+      );
+  }
+
+  verifyEmail(email: string, code: string) {
+    return this.http
+      .post<AuthResponse>(`${this.authUrl}/verify-email`, { email, code })
       .pipe(tap((res) => this.handleAuthSuccess(res)));
+  }
+
+  resendVerificationCode(email: string) {
+    return this.http.post<{ message: string }>(`${this.authUrl}/resend-verification`, { email });
   }
 
   oauthLogin(payload: OAuthPayload) {
