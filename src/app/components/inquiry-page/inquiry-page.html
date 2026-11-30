@@ -71,12 +71,88 @@
           </div>
 
           <div class="grid sm:grid-cols-2 gap-5">
-            <div>
-              <label for="country" class="block text-xs font-semibold text-[#4B3621] mb-1.5">Buyer Country *</label>
-              <input type="text" id="country" name="country" autocomplete="country" [(ngModel)]="formData.country" required
-                placeholder="e.g. Germany, USA, UAE"
-                class="w-full px-4 py-3 border border-[#4B3621]/20 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#2E7D32] bg-white text-sm" />
+            <!-- Searchable Flag Country Selector -->
+            <div class="relative" data-country-selector>
+              <label for="countrySearch" class="block text-xs font-semibold text-[#4B3621] mb-1.5">
+                Buyer Country *
+              </label>
+
+              <!-- Hidden bound input so Angular ngForm enforces selecting a valid country -->
+              <input type="hidden" name="country" [(ngModel)]="formData.country" required />
+
+              <div class="relative">
+                @if (selectedCountry(); as chosen) {
+                  <img
+                    [src]="getFlagUrl(chosen.code)"
+                    [alt]="chosen.name + ' flag'"
+                    class="w-5 h-3.5 object-cover rounded-[2px] border border-black/10 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                  />
+                }
+
+                <input
+                  type="text"
+                  id="countrySearch"
+                  name="countrySearch"
+                  autocomplete="off"
+                  [ngModel]="countryQuery()"
+                  (ngModelChange)="onCountryInput($event)"
+                  (focus)="openCountryDropdown()"
+                  (keydown)="onCountryKeydown($event)"
+                  placeholder="Choose your country..."
+                  [class.pl-11]="!!selectedCountry()"
+                  [class.pl-4]="!selectedCountry()"
+                  class="w-full pr-9 py-3 border border-[#4B3621]/20 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#2E7D32] bg-white text-sm shadow-2xs"
+                />
+
+                @if (countryQuery()) {
+                  <button
+                    type="button"
+                    (click)="clearCountrySelection($event)"
+                    aria-label="Clear country"
+                    class="absolute right-3 top-1/2 -translate-y-1/2 text-[#333333]/45 hover:text-[#4B3621] text-xs cursor-pointer">
+                    &#10005;
+                  </button>
+                } @else {
+                  <svg
+                    class="w-4 h-4 text-[#333333]/45 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+                  </svg>
+                }
+              </div>
+
+              @if (countryDropdownOpen()) {
+                <div class="absolute left-0 right-0 top-full mt-1.5 z-40 bg-white rounded-xl border border-[#4B3621]/15 shadow-xl max-h-56 overflow-y-auto py-1">
+                  @if (filteredCountries().length === 0) {
+                    <div class="px-4 py-3 text-xs text-[#333333]/60">
+                      No matching country found.
+                    </div>
+                  } @else {
+                    @for (country of filteredCountries(); track country.code; let idx = $index) {
+                      <button
+                        type="button"
+                        (click)="selectCountry(country)"
+                        [class]="highlightedCountryIndex() === idx || selectedCountry()?.code === country.code
+                          ? 'bg-[#FDFCF5] text-[#4B3621] font-semibold'
+                          : 'text-[#333333] hover:bg-[#FDFCF5]'"
+                        class="w-full px-4 py-2.5 text-left text-sm flex items-center gap-3 transition-colors cursor-pointer">
+                        <img
+                          [src]="getFlagUrl(country.code)"
+                          [alt]="country.name"
+                          loading="lazy"
+                          class="w-5 h-3.5 object-cover rounded-[2px] border border-black/10 shrink-0"
+                        />
+                        <span class="truncate">{{ country.name }}</span>
+                      </button>
+                    }
+                  }
+                </div>
+              }
             </div>
+
             <div>
               <label for="email" class="block text-xs font-semibold text-[#4B3621] mb-1.5">Work Email *</label>
               <input type="email" id="email" name="email" autocomplete="email" [(ngModel)]="formData.email" required
