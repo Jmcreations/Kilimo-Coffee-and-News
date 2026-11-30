@@ -78,13 +78,12 @@ const inquirySchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-inquirySchema.pre('validate', function (next) {
+inquirySchema.pre('validate', function () {
   if (!this.referenceCode) {
     const datePart = new Date().toISOString().slice(0, 10).replace(/-/g, '');
     const randPart = crypto.randomInt(1000, 9999);
     this.referenceCode = `EXP-${datePart}-${randPart}`;
   }
-  next();
 });
 
 module.exports = mongoose.model('Inquiry', inquirySchema);
