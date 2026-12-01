@@ -109,19 +109,34 @@
           }
         </div>
 
-        <!-- Uploaded Photo Placed BELOW the Actual Article -->
-        @if (newsService.getImageUrl(post.contentImage); as uploadedPhoto) {
-          <figure class="mx-6 sm:mx-10 mb-8 sm:mb-10 p-3 sm:p-4 rounded-2xl bg-[#FDFCF5] border border-[#4B3621]/15">
-            <img
-              [src]="uploadedPhoto"
-              [alt]="post.title"
-              class="w-full max-h-[520px] object-cover rounded-xl shadow-2xs"
-            />
-            <figcaption class="mt-3 px-1 flex items-center justify-between gap-2 text-xs text-[#4B3621]/75">
-              <span>Field report photo &mdash; {{ post.title }}</span>
-              <span class="font-medium text-[#2E7D32] shrink-0">{{ post.category }}</span>
-            </figcaption>
-          </figure>
+        @if (post.images?.length || post.contentImage) {
+          <div class="px-6 sm:px-10 pb-8 sm:pb-10 grid grid-cols-1 sm:grid-cols-2 gap-4">
+            @if (post.images?.length) {
+              @for (photo of post.images; track photo; let index = $index) {
+                <figure class="p-3 sm:p-4 rounded-2xl bg-[#FDFCF5] border border-[#4B3621]/15">
+                  <img
+                    [src]="newsService.getImageUrl(photo)"
+                    [alt]="post.title + ' photo ' + (index + 1)"
+                    class="w-full max-h-[520px] object-cover rounded-xl shadow-2xs"
+                  />
+                  <figcaption class="mt-3 px-1 text-xs text-[#4B3621]/75">
+                    {{ post.title }} &mdash; Photo {{ index + 1 }}
+                  </figcaption>
+                </figure>
+              }
+            } @else if (newsService.getImageUrl(post.contentImage); as uploadedPhoto) {
+              <figure class="p-3 sm:p-4 rounded-2xl bg-[#FDFCF5] border border-[#4B3621]/15">
+                <img
+                  [src]="uploadedPhoto"
+                  [alt]="post.title"
+                  class="w-full max-h-[520px] object-cover rounded-xl shadow-2xs"
+                />
+                <figcaption class="mt-3 px-1 text-xs text-[#4B3621]/75">
+                  Field report photo &mdash; {{ post.title }}
+                </figcaption>
+              </figure>
+            }
+          </div>
         }
 
         <!-- Bottom Editorial Footer & Store Callout -->

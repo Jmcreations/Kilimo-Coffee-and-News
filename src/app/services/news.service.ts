@@ -11,9 +11,13 @@ export interface NewsArticle {
   date: string;
   readTime: string;
   content: string;
+  image?: string;
+  images?: string[];
   contentImage?: string | null;
   author: string;
   authorId?: string | null;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 export type Article = NewsArticle;

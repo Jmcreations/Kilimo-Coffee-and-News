@@ -20,7 +20,7 @@
         <a
           routerLink="/"
           class="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-white/15 hover:bg-white/25 backdrop-blur-md text-white text-xs font-medium transition-colors">
-          <span>Back to website</span>
+          <span>Back Home</span>
           <span>&rarr;</span>
         </a>
       </div>
@@ -101,7 +101,7 @@
 
             <button
               type="submit"
-              [disabled]="loading() || verificationCode.length !== 6"
+              [disabled]="loading()"
               class="w-full py-3.5 rounded-xl bg-[#2E7D32] hover:bg-[#256628] disabled:opacity-50 text-white font-semibold text-sm transition-colors cursor-pointer shadow-lg">
               {{ loading() ? 'Verifying...' : 'Verify Email & Continue' }}
             </button>

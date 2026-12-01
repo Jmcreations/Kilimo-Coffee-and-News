@@ -18,6 +18,7 @@ Set the backend environment variables before starting it:
 - `PORT`: HTTP port supplied by the hosting platform
 - `CORS_ORIGIN`: optional comma-separated list of frontend origins
 - `GEOAPIFY_API_KEY`: private Geoapify key used by the backend for Kenya address autocomplete and reverse geocoding. Do not put this key in frontend environment files; the browser calls the backend proxy.
+- `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET`: backend-only credentials required for journalist photo uploads. Configure them in the backend host environment, never in the frontend.
 
 Build and serve the Angular SSR application with:
 

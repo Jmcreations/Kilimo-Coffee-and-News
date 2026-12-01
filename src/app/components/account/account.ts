@@ -7,6 +7,7 @@ import { HomeBrandBar } from '../home-brand-bar/home-brand-bar';
 import { AuthService } from '../../services/auth.service';
 import { CartService, type PackSize } from '../../services/cart-service';
 import { PreventDoubleClickDirective } from '../../directives/prevent-double-click';
+import { InvalidForm } from '../../directives/invalid-form';
 
 export interface CustomerOrderRecord {
   _id: string;
@@ -56,7 +57,7 @@ const GRADE_IMAGES: Record<string, string> = {
 @Component({
   selector: 'app-account',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, HomeBrandBar, PreventDoubleClickDirective],
+  imports: [CommonModule, FormsModule, RouterLink, HomeBrandBar, PreventDoubleClickDirective, InvalidForm],
   templateUrl: './account.html'
 })
 export class Account implements OnInit {

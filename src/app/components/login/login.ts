@@ -5,6 +5,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { PublicClientApplication } from '@azure/msal-browser';
 import { AuthService } from '../../services/auth.service';
 import { ConfigService } from '../../services/config';
+import { InvalidForm, focusFirstInvalidField } from '../../directives/invalid-form';
 
 declare const google: any;
 declare const AppleID: any;
@@ -12,7 +13,7 @@ declare const AppleID: any;
 @Component({
   selector: 'app-login',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [CommonModule, FormsModule, RouterLink, InvalidForm],
   templateUrl: './login.html'
 })
 export class Login implements OnInit, OnDestroy {
@@ -47,7 +48,6 @@ export class Login implements OnInit, OnDestroy {
   agreedToTerms = true;
   showPassword = signal<boolean>(false);
 
-  // Email Verification Step State
   pendingVerificationEmail = signal<string>('');
   verificationCode = '';
   resendingCode = signal<boolean>(false);
@@ -115,14 +115,36 @@ export class Login implements OnInit, OnDestroy {
   onSubmit(): void {
     this.errorMessage.set('');
     this.infoMessage.set('');
+    const form = document.querySelector<HTMLFormElement>('form');
 
-    if (!this.email.trim() || !this.password) {
-      this.errorMessage.set('Please enter your email and password.');
+    if (this.mode() === 'signup') {
+      if (!this.firstName.trim()) {
+        this.errorMessage.set('Please enter your first name.');
+        focusFirstInvalidField(form);
+        return;
+      }
+      if (!this.lastName.trim()) {
+        this.errorMessage.set('Please enter your last name.');
+        focusFirstInvalidField(form);
+        return;
+      }
+    }
+
+    if (!this.email.trim()) {
+      this.errorMessage.set('Please enter your email address.');
+      focusFirstInvalidField(form);
+      return;
+    }
+
+    if (!this.password) {
+      this.errorMessage.set('Please enter your password.');
+      focusFirstInvalidField(form);
       return;
     }
 
     if (this.mode() === 'signup' && !this.agreedToTerms) {
       this.errorMessage.set('Please agree to the Terms & Conditions to continue.');
+      focusFirstInvalidField(form);
       return;
     }
 
@@ -181,12 +203,14 @@ export class Login implements OnInit, OnDestroy {
   submitVerificationCode(): void {
     this.errorMessage.set('');
     this.infoMessage.set('');
+    const form = document.querySelector<HTMLFormElement>('form');
 
     const targetEmail = this.pendingVerificationEmail() || this.email.trim().toLowerCase();
     const cleanedCode = (this.verificationCode || '').trim();
 
     if (!/^\d{6}$/.test(cleanedCode)) {
       this.errorMessage.set('Please enter the 6-digit numeric code sent to your email.');
+      focusFirstInvalidField(form);
       return;
     }
 
@@ -198,6 +222,7 @@ export class Login implements OnInit, OnDestroy {
       error: (err) => {
         this.loading.set(false);
         this.errorMessage.set(err.error?.message || 'Invalid or expired verification code.');
+        focusFirstInvalidField(form);
       }
     });
   }

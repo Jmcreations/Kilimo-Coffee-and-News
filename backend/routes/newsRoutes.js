@@ -1,9 +1,37 @@
 const express = require('express');
 const mongoose = require('mongoose');
+const multer = require('multer');
 const News = require('../models/news');
 const { verifyToken, authorizeRoles } = require('../middleware/auth');
+const {
+  uploadBufferToCloudinary,
+  deleteFromCloudinary
+} = require('../config/cloudinary');
 
 const router = express.Router();
+const photoUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 8 * 1024 * 1024, files: 5 },
+  fileFilter: (_req, file, callback) => {
+    if (!file.mimetype.startsWith('image/') || file.mimetype === 'image/svg+xml') {
+      return callback(new Error('Only supported image files can be uploaded.'));
+    }
+    callback(null, true);
+  }
+});
+
+function parseArticlePhotos(req, res, next) {
+  photoUpload.array('photos', 5)(req, res, (error) => {
+    if (!error) return next();
+    return res.status(400).json({
+      message: error instanceof multer.MulterError && error.code === 'LIMIT_FILE_SIZE'
+        ? 'Each photo must be 8 MB or smaller.'
+        : error instanceof multer.MulterError && error.code === 'LIMIT_FILE_COUNT'
+          ? 'You can upload up to 5 photos at a time.'
+          : error.message || 'Could not process selected photos.'
+    });
+  });
+}
 
 function formatDisplayDate() {
   return new Date().toLocaleDateString('en-US', {
@@ -17,6 +45,15 @@ function estimateReadTime(content = '') {
   const words = content.trim().split(/\s+/).filter(Boolean).length;
   const minutes = Math.max(1, Math.ceil(words / 200));
   return `${minutes} min read`;
+}
+
+function normalizeImages(images) {
+  if (!Array.isArray(images)) return [];
+  return images
+    .filter((photo) => typeof photo === 'string')
+    .map((photo) => photo.trim())
+    .filter(Boolean)
+    .slice(0, 5);
 }
 
 // GET /api/news - Public feed (returns ONLY published articles; treats legacy docs without status as published)
@@ -57,6 +94,41 @@ router.get(
   }
 );
 
+router.post(
+  '/upload',
+  verifyToken,
+  authorizeRoles('journalist', 'admin', 'super_admin'),
+  parseArticlePhotos,
+  async (req, res) => {
+    const files = Array.isArray(req.files) ? req.files : [];
+    if (files.length === 0) {
+      return res.status(400).json({ message: 'Select at least one photo to upload.' });
+    }
+
+    if (
+      !process.env.CLOUDINARY_CLOUD_NAME ||
+      !process.env.CLOUDINARY_API_KEY ||
+      !process.env.CLOUDINARY_API_SECRET
+    ) {
+      return res.status(503).json({ message: 'Photo uploads are not configured on the server.' });
+    }
+
+    const uploaded = [];
+    try {
+      for (const file of files) {
+        const result = await uploadBufferToCloudinary(file.buffer);
+        uploaded.push({ url: result.secure_url, publicId: result.public_id });
+      }
+
+      return res.status(201).json({ images: uploaded.map(({ url }) => url) });
+    } catch (error) {
+      await Promise.all(uploaded.map(({ publicId }) => deleteFromCloudinary(publicId)));
+      console.error('Article photo upload failed:', error.message);
+      return res.status(502).json({ message: 'Could not upload photos. Please try again.' });
+    }
+  }
+);
+
 // GET /api/news/:id - Single article view (blocks public users from viewing unpublished drafts)
 router.get('/:id', async (req, res) => {
   try {
@@ -83,7 +155,7 @@ router.post(
   authorizeRoles('journalist', 'admin', 'super_admin'),
   async (req, res) => {
     try {
-      const { title, category, content, author, readTime, image, imageUrl, status } = req.body;
+      const { title, category, content, author, readTime, image, imageUrl, images, status } = req.body;
       const targetStatus = status === 'draft' ? 'draft' : 'published';
 
       if (!title || !title.trim()) {
@@ -106,6 +178,7 @@ router.post(
         date: formatDisplayDate(),
         readTime: (readTime || '').trim() || estimateReadTime(resolvedContent),
         image: (image || imageUrl || '').trim(),
+        images: normalizeImages(images),
         status: targetStatus
       });
 
@@ -133,7 +206,7 @@ router.put(
         return res.status(404).json({ message: 'Article not found.' });
       }
 
-      const { title, category, content, author, readTime, image, imageUrl, status } = req.body;
+      const { title, category, content, author, readTime, image, imageUrl, images, status } = req.body;
 
       if (title !== undefined) article.title = title.trim();
       if (category !== undefined) article.category = category.trim();
@@ -141,6 +214,9 @@ router.put(
       if (author !== undefined && author.trim()) article.author = author.trim();
       if (image !== undefined || imageUrl !== undefined) {
         article.image = (image ?? imageUrl ?? '').trim();
+      }
+      if (Array.isArray(images)) {
+        article.images = normalizeImages(images);
       }
       if (readTime !== undefined && readTime.trim()) {
         article.readTime = readTime.trim();

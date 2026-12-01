@@ -6,7 +6,7 @@
     <div class="mb-8">
       <a routerLink="/" class="inline-flex items-center gap-1.5 text-sm font-medium text-[#2E7D32] hover:underline mb-3">
         <span>&larr;</span>
-        <span>Back to Home</span>
+        <span>Back Home</span>
       </a>
       <h1 class="font-serif text-3xl sm:text-4xl lg:text-5xl text-[#4B3621] mb-2">
         All Coffee Industry News
@@ -133,7 +133,7 @@
             class="card-feedback group bg-white rounded-2xl border border-[#4B3621]/10 overflow-hidden flex flex-col">
             <div class="relative h-52 overflow-hidden bg-[#4B3621]/5">
               <img
-                [src]="newsService.getImageUrl(article.contentImage, article.category)"
+                [src]="newsService.getImageUrl(article.image || article.images?.[0] || article.contentImage, article.category)"
                 (error)="$any($event.target).src = newsService.getCategoryCover(article.category)"
                 [alt]="article.title"
                 class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"

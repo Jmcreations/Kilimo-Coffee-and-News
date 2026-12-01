@@ -407,7 +407,7 @@
         </div>
 
         <!-- Drawer Body -->
-        <div class="flex-1 overflow-y-auto p-6 space-y-5">
+        <div id="checkout-drawer-body" class="flex-1 overflow-y-auto p-6 space-y-5">
           @if (orderError()) {
             <div class="p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs sm:text-sm">
               {{ orderError() }}
@@ -488,6 +488,8 @@
                     type="text"
                     [(ngModel)]="deliveryForm.fullName"
                     (ngModelChange)="saveCheckoutDraft()"
+                    required
+                    [attr.data-required-invalid]="deliveryForm.fullName.trim() ? null : 'true'"
                     placeholder="e.g. Wanjiku Kamau"
                     class="w-full px-3.5 py-2.5 rounded-lg border border-[#4B3621]/20 bg-white text-sm"
                   />
@@ -498,6 +500,8 @@
                     type="tel"
                     [(ngModel)]="deliveryForm.phone"
                     (ngModelChange)="saveCheckoutDraft()"
+                    required
+                    [attr.data-required-invalid]="deliveryForm.phone.trim() ? null : 'true'"
                     placeholder="e.g. 0712 345 678"
                     class="w-full px-3.5 py-2.5 rounded-lg border border-[#4B3621]/20 bg-white text-sm"
                   />
@@ -582,6 +586,8 @@
                     autocomplete="off"
                     [(ngModel)]="deliveryForm.deliveryLocation"
                     (ngModelChange)="onDeliveryLocationInput($event)"
+                    required
+                    [attr.data-required-invalid]="deliveryForm.deliveryLocation.trim() ? null : 'true'"
                     placeholder="Type estate, road, mall, or town in Kenya..."
                     class="w-full px-3.5 py-2.5 rounded-lg border border-[#4B3621]/20 bg-white text-sm pr-16"
                   />

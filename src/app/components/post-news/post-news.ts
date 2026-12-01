@@ -5,6 +5,7 @@ import { HttpClient } from '@angular/common/http';
 import { StaffNav } from '../staff-nav/staff-nav';
 import { AuthService } from '../../services/auth.service';
 import { PreventDoubleClickDirective } from '../../directives/prevent-double-click';
+import { focusFirstInvalidField } from '../../directives/invalid-form';
 
 const NEWS_AUTOSAVE_KEY = 'kilimo_news_autosave_draft';
 
@@ -17,6 +18,7 @@ export interface NewsArticleRecord {
   date: string;
   readTime: string;
   image?: string;
+  images?: string[];
   status: 'draft' | 'published';
   updatedAt?: string;
   createdAt?: string;
@@ -49,6 +51,7 @@ export class PostNews implements OnInit {
     category: 'Market Report',
     readTime: '',
     image: '',
+    images: [] as string[],
     content: ''
   };
 
@@ -57,6 +60,8 @@ export class PostNews implements OnInit {
   autoSaveStatus = signal<string>('');
   feedbackMsg = signal<string>('');
   errorMsg = signal<string>('');
+  uploadingPhotos = signal<boolean>(false);
+  validationMode = signal<'draft' | 'published' | null>(null);
 
   // Newsroom List State (Drafts vs. Published)
   allArticles = signal<NewsArticleRecord[]>([]);
@@ -82,12 +87,14 @@ export class PostNews implements OnInit {
   }
 
   onFormFieldChange(): void {
+    this.validationMode.set(null);
     if (!isPlatformBrowser(this.platformId)) return;
     try {
       const hasContent =
         this.form.title.trim().length > 0 ||
         this.form.content.trim().length > 0 ||
-        this.form.image.trim().length > 0;
+        this.form.image.trim().length > 0 ||
+        this.form.images.length > 0;
 
       if (!hasContent && !this.editingArticleId()) {
         localStorage.removeItem(NEWS_AUTOSAVE_KEY);
@@ -155,19 +162,35 @@ export class PostNews implements OnInit {
   saveArticle(targetStatus: 'draft' | 'published'): void {
     // Hard double-click & duplicate submission lock
     if (this.submittingMode() !== null) return;
+    if (this.uploadingPhotos()) {
+      this.errorMsg.set('Please wait for photo uploads to finish before saving.');
+      return;
+    }
 
     this.feedbackMsg.set('');
     this.errorMsg.set('');
+    this.validationMode.set(targetStatus);
 
     if (!this.form.title.trim()) {
       this.errorMsg.set('Please enter an article headline before saving.');
+      setTimeout(() => {
+        if (isPlatformBrowser(this.platformId)) {
+          focusFirstInvalidField(document.querySelector('[data-news-editor]'));
+        }
+      }, 0);
       return;
     }
 
     if (targetStatus === 'published' && !this.form.content.trim()) {
       this.errorMsg.set('Please write the article body before publishing, or click "Save Draft".');
+      setTimeout(() => {
+        if (isPlatformBrowser(this.platformId)) {
+          focusFirstInvalidField(document.querySelector('[data-news-editor]'));
+        }
+      }, 0);
       return;
     }
+    this.validationMode.set(null);
 
     this.submittingMode.set(targetStatus);
     const authorName = this.auth.currentUser()?.name || 'Kilimo Coffee Editorial';
@@ -175,7 +198,8 @@ export class PostNews implements OnInit {
       title: this.form.title.trim(),
       category: this.form.category,
       readTime: this.form.readTime.trim(),
-      image: this.form.image.trim(),
+      image: this.form.image.trim() || this.form.images[0] || '',
+      images: [...this.form.images],
       content: this.form.content.trim(),
       author: authorName,
       status: targetStatus
@@ -225,6 +249,7 @@ export class PostNews implements OnInit {
       category: article.category || 'Market Report',
       readTime: article.readTime || '',
       image: article.image || '',
+      images: article.images || [],
       content: article.content || ''
     };
     this.onFormFieldChange();
@@ -238,6 +263,12 @@ export class PostNews implements OnInit {
     if (!article.content || !article.content.trim()) {
       this.editArticle(article);
       this.errorMsg.set('Add article body content before publishing this draft.');
+      this.validationMode.set('published');
+      setTimeout(() => {
+        if (isPlatformBrowser(this.platformId)) {
+          focusFirstInvalidField(document.querySelector('[data-news-editor]'));
+        }
+      }, 0);
       return;
     }
 
@@ -289,6 +320,7 @@ export class PostNews implements OnInit {
       category: 'Market Report',
       readTime: '',
       image: '',
+      images: [],
       content: ''
     };
     this.clearLocalAutoSave();
@@ -296,5 +328,62 @@ export class PostNews implements OnInit {
       this.feedbackMsg.set('');
       this.errorMsg.set('');
     }
+  }
+
+  onPhotosSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const selectedFiles = Array.from(input.files || []);
+    input.value = '';
+    if (selectedFiles.length === 0) return;
+
+    const remainingSlots = 5 - this.form.images.length;
+    if (selectedFiles.length > remainingSlots) {
+      this.errorMsg.set(`You can attach up to 5 photos per article. ${remainingSlots} slot(s) remain.`);
+      return;
+    }
+    if (selectedFiles.some((file) => file.size > 8 * 1024 * 1024)) {
+      this.errorMsg.set('Each photo must be 8 MB or smaller.');
+      return;
+    }
+    if (selectedFiles.some((file) => !file.type.startsWith('image/') || file.type === 'image/svg+xml')) {
+      this.errorMsg.set('Choose image files only. SVG files are not supported.');
+      return;
+    }
+
+    const body = new FormData();
+    for (const file of selectedFiles) {
+      body.append('photos', file);
+    }
+
+    this.errorMsg.set('');
+    this.uploadingPhotos.set(true);
+    this.http
+      .post<{ images: string[] }>(`${this.auth.getApiBase()}/news/upload`, body)
+      .subscribe({
+        next: (response) => {
+          this.uploadingPhotos.set(false);
+          const uploadedImages = Array.isArray(response.images) ? response.images : [];
+          this.form.images = [...this.form.images, ...uploadedImages].slice(0, 5);
+          if (!this.form.image.trim() && uploadedImages[0]) {
+            this.form.image = uploadedImages[0];
+          }
+          this.onFormFieldChange();
+          this.feedbackMsg.set(
+            `${uploadedImages.length} photo${uploadedImages.length === 1 ? '' : 's'} uploaded.`
+          );
+        },
+        error: (error) => {
+          this.uploadingPhotos.set(false);
+          this.errorMsg.set(error.error?.message || 'Could not upload photos. Please try again.');
+        }
+      });
+  }
+
+  removePhoto(photo: string): void {
+    this.form.images = this.form.images.filter((image) => image !== photo);
+    if (this.form.image === photo) {
+      this.form.image = this.form.images[0] || '';
+    }
+    this.onFormFieldChange();
   }
 }

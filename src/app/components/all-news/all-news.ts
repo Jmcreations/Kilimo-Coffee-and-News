@@ -59,7 +59,18 @@ export class AllNews implements OnInit {
       return matchesTitle && matchesCategory && matchesDate;
     });
 
-    return order === 'oldest' ? [...filtered].reverse() : filtered;
+    return [...filtered].sort((a, b) => {
+      const aPublishedAt = Date.parse(a.date || '') || Date.parse(a.createdAt || '') || 0;
+      const bPublishedAt = Date.parse(b.date || '') || Date.parse(b.createdAt || '') || 0;
+      const publicationOrder = aPublishedAt - bPublishedAt;
+      if (publicationOrder !== 0) {
+        return order === 'newest' ? -publicationOrder : publicationOrder;
+      }
+
+      const aCreatedAt = Date.parse(a.createdAt || '') || 0;
+      const bCreatedAt = Date.parse(b.createdAt || '') || 0;
+      return order === 'newest' ? bCreatedAt - aCreatedAt : aCreatedAt - bCreatedAt;
+    });
   });
 
   hasActiveFilters = computed(

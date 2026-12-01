@@ -7,6 +7,7 @@ import { AuthService, StaffUser, UserRole } from '../../services/auth.service';
 import { StaffNav } from '../staff-nav/staff-nav';
 import { TickerService } from '../../services/ticker';
 import { PreventDoubleClickDirective } from '../../directives/prevent-double-click';
+import { InvalidForm } from '../../directives/invalid-form';
 import { CoffeeOrder, OrderStatus } from '../delivery-orders/delivery-orders';
 
 interface NewsRecord {
@@ -32,7 +33,7 @@ export interface RoleDefinition {
 @Component({
   selector: 'app-admin-dashboard',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, StaffNav, PreventDoubleClickDirective],
+  imports: [CommonModule, FormsModule, RouterLink, StaffNav, PreventDoubleClickDirective, InvalidForm],
   templateUrl: './admin-dashboard.html'
 })
 export class AdminDashboard implements OnInit {

@@ -23,6 +23,7 @@ import {
 import { AuthService } from '../../services/auth.service';
 import { PreventDoubleClickDirective } from '../../directives/prevent-double-click';
 import { environment } from '../../../environments/environment';
+import { focusFirstInvalidField } from '../../directives/invalid-form';
 
 const CHECKOUT_DRAFT_PREFIX = 'kilimo_checkout_draft';
 
@@ -734,6 +735,10 @@ export class PurchaseCoffee implements OnInit, OnDestroy {
       !this.deliveryForm.deliveryLocation.trim()
     ) {
       this.orderError.set('Please enter your full name, phone number, and delivery location.');
+      setTimeout(() => {
+        const drawerBody = document.getElementById('checkout-drawer-body');
+        focusFirstInvalidField(drawerBody);
+      }, 0);
       return;
     }
 

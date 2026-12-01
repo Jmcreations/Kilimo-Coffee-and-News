@@ -78,7 +78,13 @@
               </label>
 
               <!-- Hidden bound input so Angular ngForm enforces selecting a valid country -->
-              <input type="hidden" name="country" [(ngModel)]="formData.country" required />
+              <input
+                type="hidden"
+                name="country"
+                [(ngModel)]="formData.country"
+                required
+                [attr.data-required-invalid]="formData.country ? null : 'true'"
+              />
 
               <div class="relative">
                 @if (selectedCountry(); as chosen) {
@@ -93,6 +99,7 @@
                   type="text"
                   id="countrySearch"
                   name="countrySearch"
+                  data-focus-target
                   autocomplete="off"
                   [ngModel]="countryQuery()"
                   (ngModelChange)="onCountryInput($event)"
@@ -241,7 +248,7 @@
           <button
             type="submit"
             appPreventDoubleClick
-            [disabled]="!inquiryForm.form.valid || submitting()"
+            [disabled]="submitting()"
             class="w-full bg-[#2E7D32] text-white font-semibold px-8 py-4 rounded-xl hover:bg-[#256628] transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer shadow-sm">
             {{ submitting() ? 'Submitting Export Inquiry...' : 'Submit Export Inquiry' }}
           </button>

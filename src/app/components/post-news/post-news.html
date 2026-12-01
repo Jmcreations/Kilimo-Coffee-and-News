@@ -4,7 +4,7 @@
   <div class="max-w-6xl mx-auto space-y-10">
 
     <!-- EDITORIAL COMPOSER CARD -->
-    <div class="bg-white rounded-2xl border border-[#4B3621]/15 shadow-xs p-6 sm:p-8">
+    <div data-news-editor class="bg-white rounded-2xl border border-[#4B3621]/15 shadow-xs p-6 sm:p-8">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-5 mb-6 border-b border-[#4B3621]/10">
         <div>
           <div class="flex flex-wrap items-center gap-2">
@@ -64,6 +64,7 @@
               type="text"
               [(ngModel)]="form.title"
               (ngModelChange)="onFormFieldChange()"
+              [attr.data-required-invalid]="validationMode() && !form.title.trim() ? 'true' : null"
               placeholder="e.g. Nyeri AA Lots Surge 12% at Weekly Nairobi Coffee Exchange Auction"
               class="w-full px-3.5 py-2.5 rounded-xl border border-[#4B3621]/20 text-sm focus:outline-none focus:ring-2 focus:ring-[#2E7D32]"
             />
@@ -106,6 +107,47 @@
           </div>
         </div>
 
+        <div class="space-y-3">
+          <div class="flex flex-wrap items-center gap-3">
+            <input
+              #photoInput
+              type="file"
+              accept="image/*"
+              multiple
+              class="sr-only"
+              (change)="onPhotosSelected($event)"
+            />
+            <button
+              type="button"
+              [disabled]="uploadingPhotos() || submittingMode() !== null || form.images.length >= 5"
+              (click)="photoInput.click()"
+              class="px-4 py-2.5 rounded-xl border border-[#4B3621]/25 text-[#4B3621] hover:bg-[#FDFCF5] disabled:opacity-50 text-sm font-semibold cursor-pointer">
+              {{ uploadingPhotos() ? 'Uploading photo(s)...' : 'Upload photo(s)' }}
+            </button>
+            <span class="text-xs text-[#333333]/65">
+              Select up to 5 photos, 8 MB each. On mobile this opens your gallery; on computer it opens the file picker.
+            </span>
+          </div>
+
+          @if (form.images.length > 0) {
+            <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
+              @for (photo of form.images; track photo) {
+                <div class="relative rounded-xl border border-[#4B3621]/15 overflow-hidden bg-[#FDFCF5]">
+                  <img [src]="photo" alt="Uploaded article photo" class="w-full h-28 object-cover" />
+                  <button
+                    type="button"
+                    (click)="removePhoto(photo)"
+                    [disabled]="uploadingPhotos() || submittingMode() !== null"
+                    class="absolute top-1.5 right-1.5 rounded-full bg-black/70 text-white w-7 h-7 text-sm disabled:opacity-50"
+                    aria-label="Remove photo">
+                    &times;
+                  </button>
+                </div>
+              }
+            </div>
+          }
+        </div>
+
         <div>
           <div class="flex items-center justify-between mb-1">
             <label class="block text-xs font-semibold text-[#4B3621]">Article Body *</label>
@@ -115,6 +157,7 @@
             rows="9"
             [(ngModel)]="form.content"
             (ngModelChange)="onFormFieldChange()"
+            [attr.data-required-invalid]="validationMode() === 'published' && !form.content.trim() ? 'true' : null"
             placeholder="Write your market report, cooperative update, or farming analysis..."
             class="w-full px-3.5 py-3 rounded-xl border border-[#4B3621]/20 text-sm leading-relaxed focus:outline-none focus:ring-2 focus:ring-[#2E7D32]"></textarea>
         </div>
@@ -129,7 +172,7 @@
             <button
               type="button"
               appPreventDoubleClick
-              [disabled]="submittingMode() !== null"
+              [disabled]="submittingMode() !== null || uploadingPhotos()"
               (click)="saveArticle('draft')"
               class="px-5 py-2.5 rounded-xl border-2 border-[#4B3621] text-[#4B3621] hover:bg-[#4B3621]/5 disabled:opacity-60 text-sm font-semibold transition-colors cursor-pointer">
               {{ submittingMode() === 'draft' ? 'Saving Draft...' : 'Save Draft' }}
@@ -138,7 +181,7 @@
             <button
               type="button"
               appPreventDoubleClick
-              [disabled]="submittingMode() !== null"
+              [disabled]="submittingMode() !== null || uploadingPhotos()"
               (click)="saveArticle('published')"
               class="px-6 py-2.5 rounded-xl bg-[#2E7D32] hover:bg-[#256628] disabled:opacity-60 text-white text-sm font-semibold transition-colors cursor-pointer shadow-2xs">
               {{

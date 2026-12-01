@@ -12,6 +12,7 @@ import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { AuthService } from '../../services/auth.service';
 import { PreventDoubleClickDirective } from '../../directives/prevent-double-click';
+import { InvalidForm } from '../../directives/invalid-form';
 
 export interface CountryOption {
   name: string;
@@ -40,7 +41,7 @@ const COUNTRIES: CountryOption[] = buildCountryOptions();
 @Component({
   selector: 'app-inquiry-page',
   standalone: true,
-  imports: [CommonModule, FormsModule, PreventDoubleClickDirective],
+  imports: [CommonModule, FormsModule, PreventDoubleClickDirective, InvalidForm],
   templateUrl: './inquiry-page.html',
   styleUrl: './inquiry-page.scss'
 })
