@@ -161,6 +161,72 @@ router.post('/', verifyToken, authorizeRoles('admin', 'super_admin'), async (req
   }
 });
 
+// PUT /api/users/:id - Update a user's account details and role
+router.put('/:id', verifyToken, authorizeRoles('admin', 'super_admin'), async (req, res) => {
+  try {
+    const { id } = req.params;
+    const isSuperAdmin = req.user.role === 'super_admin';
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ message: 'Invalid user ID.' });
+    }
+
+    const targetUser = await User.findById(id);
+    if (!targetUser || (targetUser.role === 'super_admin' && !isSuperAdmin)) {
+      return res.status(404).json({ message: 'User not found.' });
+    }
+
+    const { name, email, phone, role, password = '' } = req.body;
+    const nextName = typeof name === 'string' ? name.trim() : targetUser.name;
+    const nextEmail = typeof email === 'string' ? email.trim().toLowerCase() : targetUser.email;
+    const nextPhone = typeof phone === 'string' ? phone.trim() : targetUser.phone;
+    const nextRole = typeof role === 'string' ? role.trim().toLowerCase() : targetUser.role;
+
+    if (!nextName || !nextEmail || !nextRole) {
+      return res.status(400).json({ message: 'Name, email, and role are required.' });
+    }
+
+    if (nextRole === 'super_admin' && targetUser.role !== 'super_admin') {
+      return res.status(403).json({ message: 'Super admin accounts cannot be assigned through this endpoint.' });
+    }
+
+    if ((nextRole === 'admin' || targetUser.role === 'admin') && !isSuperAdmin) {
+      return res.status(403).json({ message: 'Only a super admin can grant or modify admin privileges.' });
+    }
+
+    if (targetUser.role === 'super_admin' && nextRole !== 'super_admin') {
+      const superAdminCount = await User.countDocuments({ role: 'super_admin' });
+      if (superAdminCount <= 1) {
+        return res.status(400).json({ message: 'Cannot demote the only super admin account.' });
+      }
+    }
+
+    const existing = await User.findOne({ email: nextEmail, _id: { $ne: id } });
+    if (existing) {
+      return res.status(409).json({ message: 'A user with this email already exists.' });
+    }
+
+    if (password && password.length < 6) {
+      return res.status(400).json({ message: 'Password must be at least 6 characters.' });
+    }
+
+    targetUser.name = nextName;
+    targetUser.email = nextEmail;
+    targetUser.phone = nextPhone;
+    targetUser.role = nextRole;
+    if (password) {
+      targetUser.password = await bcrypt.hash(password, 10);
+    }
+    await targetUser.save();
+
+    const safeUser = targetUser.toObject();
+    delete safeUser.password;
+    res.status(200).json(safeUser);
+  } catch (err) {
+    res.status(500).json({ message: 'Failed to update user.', error: err.message });
+  }
+});
+
 // PATCH /api/users/:id/role - Assign or update a user's role
 router.patch('/:id/role', verifyToken, authorizeRoles('admin', 'super_admin'), async (req, res) => {
   try {

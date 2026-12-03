@@ -16,6 +16,7 @@ const orderRoutes = require('./routes/orderRoutes');
 const configRoutes = require('./routes/configRoutes');
 const inquiryRoutes = require('./routes/inquiryRoutes');
 const { startNceTuesdayCron } = require('./jobs/nceSync');
+const mpesaRoutes = require('./routes/mpesaRoutes');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -69,6 +70,7 @@ app.use('/api/news', resolveHandler(newsRoutes));
 app.use('/api/config', resolveHandler(configRoutes));
 app.use('/api/ticker', resolveHandler(tickerRoutes));
 app.use('/api/inquiries', resolveHandler(inquiryRoutes));
+app.use('/api/mpesa', resolveHandler(mpesaRoutes));
 
 mongoose
   .connect(process.env.MONGO_URI)
